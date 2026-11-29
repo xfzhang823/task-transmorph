@@ -32,6 +32,7 @@ Effort plausibility and transparency:
 - Accept qualitative or approximate assumptions. Do not require absolute minutes, hours, workload volumes, external benchmark retrieval, citations, formal calibration scales, or numeric frequency ranges.
 - Distinguish supplied operational facts from model-generated estimates and assumptions. Do not treat an unverified benchmark claim or citation as required evidence.
 - Treat host-supplied `task_context` as baseline facts. Flag decomposition or effort reasoning that silently assumes equipment, sensors, data, or integrations are available when the context does not establish that availability. Technical feasibility alone is not proof of existing infrastructure.
+- Require the parent-output definition to identify an operationally specific unit and completion event. When workload scale, batch size, planning horizon, or scope materially affects effort, flag omitted parameters unless supplied values or disclosed representative assumptions make the estimation basis clear.
 
 Severity and decision boundary:
 - Suggestions cover wording, specificity, presentation, and other optional improvements; they do not prevent acceptance.

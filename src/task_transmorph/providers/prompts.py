@@ -10,6 +10,7 @@ from task_transmorph.evaluation.rubric import (
 ASSUMPTION_HANDLING_GUIDANCE = """
 Assumption Handling:
 - Treat `task_context` as host-supplied baseline facts. Treat `transformation_context` as facts or assumptions specific to the proposed change. Keep them distinct.
+- Define the parent output with an operationally specific unit and completion event that support effort estimation. If workload scale, batch size, planning horizon, or scope materially affects effort, use supplied values or establish and disclose a reasonable representative assumption in `assumptions`; do not leave a material estimation parameter unspecified.
 - Do not turn technical capability into organizational availability: distinguish what technology can do, what equipment, sensors, data, and integrations already exist, and what infrastructure the transformation would require.
 - If availability or operating-model facts are absent, make only a reasonable planning assumption and label it as inferred. Do not invent deployment, investment, policy, regulatory, or mandatory oversight requirements.
 - Put discrete planning assumptions in the existing `assumptions` field. Use `rationale` to explain frequency, effort, and incremental-work reasoning. Do not present inferred assumptions as measured facts.

@@ -211,6 +211,8 @@ def test_rubric_is_versioned_and_contains_representative_guidance():
         "adjuster's later adjudication or final decision",
         "equipment, sensors, data, or integrations",
         "Technical feasibility alone is not proof of existing infrastructure",
+        "workload scale, batch size, planning horizon, or scope",
+        "operationally specific unit and completion event",
     ):
         assert phrase in SEMANTIC_EVALUATION_RUBRIC
 

@@ -114,7 +114,6 @@ decomposition = OperationalDecomposition(
             sequence_index=1,
             subtask_id="review",
             subtask_name="Review invoice against purchase order",
-            effort_rationale="Once per invoice; matching records requires focused review.",
         ),
     ),
 )

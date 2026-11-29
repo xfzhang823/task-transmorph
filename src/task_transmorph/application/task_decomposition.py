@@ -32,8 +32,7 @@ from task_transmorph.contracts.provider import (
 )
 from task_transmorph.contracts.stages import (
     BaselineEffortAllocation,
-    BaselineEffortEstimation,
-    ParentOutputContract,
+    TaskOutputContract,
     TaskDecomposition,
 )
 from task_transmorph.domain.allocation import allocate_effort
@@ -126,11 +125,9 @@ def decompose_task(
             response,
             evaluator=evaluator,
         )
-        baseline_estimation = _baseline_effort_estimation(operational)
         allocations = _allocate_baseline(request, operational)
         return TaskDecomposition(
             operational_decomposition=operational,
-            baseline_effort_estimation=baseline_estimation,
             baseline_effort_allocations=allocations,
             provenance_refs=operational.provenance_refs
             + response.provenance.references,
@@ -297,17 +294,20 @@ def _semantic_failure(
 
 
 def _allocate_baseline(request, operational):
-    """Derive normalized and optional absolute allocations from validated weights.
+    """Derive normalized and optional absolute allocations from effort operands.
 
-    Canonical validation requires bottom-up estimates, and ``_prepare_operational``
-    derives the relative weights from their expected effort products before this
-    helper runs. Provider-supplied ``relative_effort_weight`` values are not
-    authoritative. The derived weights are normalized to ``W0 = 1.0`` here, and
-    a supplied measured baseline simply materializes absolute values alongside
-    them. If any subtask lacks a derived weight, no allocation is produced.
+    Canonical validation requires bottom-up estimates. The derived products are
+    normalized to ``W0 = 1.0`` here, and a supplied measured baseline simply
+    materializes absolute values alongside them.
     """
     subtasks = operational.operational_subtasks
-    raw_weights = tuple(subtask.relative_effort_weight for subtask in subtasks)
+    raw_weights = tuple(
+        subtask.baseline_effort.expected_occurrences_per_task_output
+        * subtask.baseline_effort.active_effort_per_occurrence.value
+        if subtask.baseline_effort is not None
+        else None
+        for subtask in subtasks
+    )
     if any(weight is None for weight in raw_weights):
         return ()
     normalized_parent = EffortQuantity(
@@ -342,76 +342,27 @@ def _allocate_baseline(request, operational):
 
 
 def _prepare_operational(request, operational):
-    """Attach the canonical contract and derive relative weights."""
+    """Attach the canonical task-output contract."""
     operational = operational.model_copy(
         update={
-            "parent_output_contract": _parent_output_contract(request, operational),
+            "task_output_contract": _task_output_contract(request, operational),
         }
     )
-    estimates = operational.baseline_effort_estimates
-    if not estimates:
-        return operational
-    total = sum(
-        estimate.expected_effort_per_parent_output.value for estimate in estimates
-    )
-    if total == 0:
-        return operational.model_copy(
-            update={
-                "operational_subtasks": tuple(
-                    subtask.model_copy(update={"relative_effort_weight": None})
-                    for subtask in operational.operational_subtasks
-                )
-            }
-        )
-    estimate_by_id = {estimate.subtask_id: estimate for estimate in estimates}
-    return operational.model_copy(
-        update={
-            "operational_subtasks": tuple(
-                subtask.model_copy(
-                    update={
-                        "relative_effort_weight": estimate_by_id[
-                            subtask.subtask_id
-                        ].expected_effort_per_parent_output.value
-                        / total
-                    }
-                )
-                for subtask in operational.operational_subtasks
-            )
-        }
-    )
+    return operational
 
 
-def _parent_output_contract(request, operational):
-    """Resolve additive parent-output metadata without rewriting provider output."""
-    if request.parent_output_contract is not None:
-        return request.parent_output_contract.model_copy(update={"source": "supplied"})
-    if operational.parent_output_contract is not None:
-        return operational.parent_output_contract
-    return ParentOutputContract(
+def _task_output_contract(request, operational):
+    """Resolve the immutable task-output contract once."""
+    if request.task_output_contract is not None:
+        return request.task_output_contract.model_copy(update={"source": "supplied"})
+    if operational.task_output_contract is not None:
+        return operational.task_output_contract
+    return TaskOutputContract(
         output_unit=f"One completed {request.task.task_name}",
         completion_boundary=(
             request.task.task_description or f"Completion of {request.task.task_name}."
         ),
         source="application_inferred",
-    )
-
-
-def _baseline_effort_estimation(operational):
-    """Build the public bottom-up estimate record from validated subtasks."""
-    estimates = operational.baseline_effort_estimates
-    if not estimates:
-        return None
-    first = estimates[0].expected_effort_per_parent_output
-    total = sum(
-        estimate.expected_effort_per_parent_output.value for estimate in estimates
-    )
-    return BaselineEffortEstimation(
-        task=operational.task,
-        estimates=estimates,
-        total_effort_per_parent_output=first.model_copy(update={"value": total}),
-        provenance_refs=tuple(
-            ref for estimate in estimates for ref in estimate.provenance_refs
-        ),
     )
 
 

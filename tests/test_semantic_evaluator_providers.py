@@ -302,7 +302,7 @@ def test_transformation_stage_payloads_use_semantic_allowlists():
 
     expected_operational_fields = {
         "task",
-        "parent_output_contract",
+        "task_output_contract",
         "operational_subtasks",
     }
     assert set(classification_payload["operational_decomposition"]) == (

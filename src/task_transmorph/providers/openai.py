@@ -178,14 +178,8 @@ def _provider_text_format(stage, schema) -> Any:
     replace_decimal_alternatives(text_format["schema"])
     definitions = text_format["schema"]["$defs"]
     if stage is ProviderStage.OPERATIONAL_DECOMPOSITION:
-        definitions["OperationalSubtask"]["properties"]["relative_effort_weight"] = {
-            "anyOf": [
-                {"exclusiveMinimum": 0, "type": "number"},
-                {"type": "null"},
-            ]
-        }
         definitions["BaselineSubtaskEffortEstimate"]["properties"][
-            "expected_occurrences_per_parent_output"
+            "expected_occurrences_per_task_output"
         ] = {
             "minimum": 0,
             "type": "number",
@@ -210,7 +204,7 @@ def _provider_text_format(stage, schema) -> Any:
         # emits for Decimal string alternatives. Keep the public Decimal
         # contracts, but submit provider-facing numeric JSON fields.
         definitions["ActivityEffortEstimate"]["properties"][
-            "expected_occurrences_per_parent_output"
+            "expected_occurrences_per_task_output"
         ] = {
             "minimum": 0,
             "type": "number",
@@ -229,9 +223,6 @@ def _canonicalize_operational_weights(payload):
     for subtask in payload.get("operational_subtasks", ()):
         if not isinstance(subtask, dict):
             continue
-        weight = subtask.get("relative_effort_weight")
-        if weight is not None:
-            subtask["relative_effort_weight"] = Decimal(str(weight))
     return payload
 
 

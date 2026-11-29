@@ -43,13 +43,11 @@ def operational_decomposition():
                 sequence_index=1,
                 subtask_id="review",
                 subtask_name="Review invoice against purchase order",
-                effort_rationale="Usually occurs once; matching records requires focused review.",
             ),
             OperationalSubtask(
                 sequence_index=2,
                 subtask_id="decide",
                 subtask_name="Determine whether the invoice meets approval criteria",
-                effort_rationale="Usually occurs once; resolving criteria and exceptions requires judgment.",
                 depends_on=("review",),
             ),
         ),
@@ -234,7 +232,6 @@ def test_production_scheduling_activities_are_acceptable_without_procedures():
                 sequence_index=1,
                 subtask_id="schedule",
                 subtask_name="Develop Production Schedule",
-                effort_rationale="Usually occurs once; coordinating constraints requires substantial analysis.",
                 description=(
                     "Create a feasible production schedule based on reviewed orders, "
                     "inventory, machine capacity, and workforce availability."
@@ -245,7 +242,6 @@ def test_production_scheduling_activities_are_acceptable_without_procedures():
                 subtask_id="conflicts",
                 subtask_name="Resolve Scheduling Conflicts",
                 description="Identify and address conflicts in the proposed schedule.",
-                effort_rationale="Occurs for a subset of plans; exceptions require coordination and judgment.",
                 depends_on=("schedule",),
             ),
         ),
@@ -313,7 +309,6 @@ def test_scope_regressions_accept_required_activity_structures(
             sequence_index=1,
             subtask_id="plan",
             subtask_name="Plan production to meet customer demand",
-            effort_rationale="Usually occurs once; balancing demand and capacity requires analysis.",
         )
     ]
     if include_close:
@@ -322,7 +317,6 @@ def test_scope_regressions_accept_required_activity_structures(
                 sequence_index=2,
                 subtask_id="close",
                 subtask_name="Close completed customer orders",
-                effort_rationale="Usually occurs once per completed order; record updates are straightforward.",
                 depends_on=("plan",),
             )
         )
@@ -350,7 +344,6 @@ def test_explicit_order_closure_omission_remains_material():
                 sequence_index=1,
                 subtask_id="fulfill",
                 subtask_name="Coordinate order fulfillment",
-                effort_rationale="Usually occurs once; coordination spans several operational inputs.",
             ),
         ),
     )
@@ -398,7 +391,6 @@ def test_semantic_coverage_accepts_equivalent_activity_wording(
                 subtask_id="communicate",
                 subtask_name=activity_wording,
                 description=activity_wording + ".",
-                effort_rationale="Usually occurs once; communicating the result requires limited focused effort.",
             ),
         ),
     )
@@ -447,7 +439,6 @@ def test_operational_prompt_defines_parent_output_and_effort_boundaries():
         "Include internal workload once",
         "external parent-output volume",
         "passive waiting",
-        "dimensionless comparison values",
         "unsupported precision",
     ):
         assert phrase in OPERATIONAL_DECOMPOSITION_PROMPT

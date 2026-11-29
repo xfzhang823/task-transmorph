@@ -13,7 +13,7 @@ from task_transmorph import (
     HumanAgentActivityModel,
     OperationalDecomposition,
     OperationalSubtask,
-    ParentOutputContract,
+    TaskOutputContract,
     ProviderProvenance,
     ProviderStage,
     ProviderStageResponse,
@@ -52,20 +52,10 @@ def amount(value):
 def operational():
     return OperationalDecomposition(
         task=TASK,
-        parent_output_contract=ParentOutputContract(
+        task_output_contract=TaskOutputContract(
             output_unit="One account update request processed",
             completion_boundary="The account record is updated.",
             source="provider_inferred",
-        ),
-        baseline_effort_estimates=tuple(
-            BaselineSubtaskEffortEstimate(
-                subtask_id=f"sub-{index}",
-                expected_occurrences_per_parent_output=1,
-                active_effort_per_occurrence=amount(value),
-                expected_effort_per_parent_output=amount(value),
-                rationale="Usually occurs once.",
-            )
-            for index, value in enumerate((30, 40, 30), start=1)
         ),
         operational_subtasks=(
             OperationalSubtask(
@@ -73,16 +63,22 @@ def operational():
                 subtask_id="sub-1",
                 subtask_name="Receive account request",
                 description="Log the incoming customer request.",
-                relative_effort_weight="0.30",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=amount(30),
+                    rationale="Usually occurs once.",
+                ),
             ),
             OperationalSubtask(
                 sequence_index=2,
                 subtask_id="sub-2",
                 subtask_name="Verify requester identity",
                 description="Confirm the requester is authorized.",
-                relative_effort_weight="0.40",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=amount(40),
+                    rationale="Usually occurs once.",
+                ),
                 depends_on=("sub-1",),
             ),
             OperationalSubtask(
@@ -90,8 +86,11 @@ def operational():
                 subtask_id="sub-3",
                 subtask_name="Update account record",
                 description="Apply the approved account change.",
-                relative_effort_weight="0.30",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=amount(30),
+                    rationale="Usually occurs once.",
+                ),
                 depends_on=("sub-2",),
             ),
         ),
@@ -227,9 +226,8 @@ class BoundaryProvider:
                 activity_effort_estimates=(
                     ActivityEffortEstimate(
                         activity_id="HAA001",
-                        expected_occurrences_per_parent_output=1,
+                        expected_occurrences_per_task_output=1,
                         active_effort_per_occurrence=amount(14),
-                        expected_effort_per_parent_output=amount(14),
                         rationale="One review per request.",
                     ),
                 ),
@@ -302,9 +300,8 @@ class AllRemovedVerificationProvider(BoundaryProvider):
                 activity_effort_estimates=(
                     ActivityEffortEstimate(
                         activity_id="HAA001",
-                        expected_occurrences_per_parent_output=1,
+                        expected_occurrences_per_task_output=1,
                         active_effort_per_occurrence=amount(5),
-                        expected_effort_per_parent_output=amount(5),
                         rationale="One required verification per request.",
                     ),
                 ),

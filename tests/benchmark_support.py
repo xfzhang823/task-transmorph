@@ -111,7 +111,7 @@ def check_hard_validity(
 def review_task_semantics(
     case: BenchmarkCase, task: TaskDecomposition
 ) -> dict[str, Any]:
-    contract = task.operational_decomposition.parent_output_contract
+    contract = task.operational_decomposition.task_output_contract
     subtasks = task.operational_decomposition.operational_subtasks
     descriptions = " ".join(
         f"{item.subtask_name} {item.description or ''}" for item in subtasks
@@ -171,8 +171,8 @@ def review_transformation_semantics(
             if result.human_agent_activity_modeling
             else ()
         ),
-        "output_unit": task.operational_decomposition.parent_output_contract.output_unit,
-        "completion_boundary": task.operational_decomposition.parent_output_contract.completion_boundary,
+        "output_unit": task.operational_decomposition.task_output_contract.output_unit,
+        "completion_boundary": task.operational_decomposition.task_output_contract.completion_boundary,
         "missing_retain_signals": missing_retain_signals,
         "net_substitution": net_substitution,
         "net_substitution_in_broad_expected_range": expected_range.min
@@ -191,7 +191,7 @@ def render_review_artifact(
         for item in result.task_decomposition.baseline_effort_allocations
     }
     operational = result.task_decomposition.operational_decomposition
-    contract = operational.parent_output_contract
+    contract = operational.task_output_contract
     classifications = {
         item.subtask_id: item
         for item in result.retain_remove_classification.classified_subtasks
@@ -258,7 +258,8 @@ def render_review_artifact(
     }
     for item in activities:
         amount = (
-            estimates[item.activity_id].expected_effort_per_parent_output.value
+            estimates[item.activity_id].expected_occurrences_per_task_output
+            * estimates[item.activity_id].active_effort_per_occurrence.value
             if item.activity_id in estimates
             else ""
         )

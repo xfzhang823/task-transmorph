@@ -68,6 +68,7 @@ from task_transmorph.evaluation.rubric import (
     TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION,
 )
 from task_transmorph.interfaces.provider import TransformationDecompositionProvider
+from task_transmorph.validation.stages import effort_product
 from task_transmorph.tracing import TraceLogger, current_tracer
 from task_transmorph.validation import validate_task_decomposition_consistency
 
@@ -458,10 +459,15 @@ def _calibrated_subtask_efforts(request, allocations):
     if not isinstance(accounting_input, AbsoluteEffortInput):
         return None
     baseline = accounting_input.baseline_human_effort
-    estimates = request.task_decomposition.baseline_effort_estimation
+    subtasks = request.task_decomposition.operational_decomposition.operational_subtasks
+    estimates = {
+        subtask.subtask_id: subtask.baseline_effort
+        for subtask in subtasks
+        if subtask.baseline_effort is not None
+    }
     ratios = {}
-    if estimates is not None:
-        estimate_ids = [estimate.subtask_id for estimate in estimates.estimates]
+    if estimates:
+        estimate_ids = list(estimates)
         if len(estimate_ids) != len(set(estimate_ids)):
             raise MissingAccountingInputError(
                 "bottom-up baseline estimates must have unique subtask IDs"
@@ -470,28 +476,30 @@ def _calibrated_subtask_efforts(request, allocations):
             raise MissingAccountingInputError(
                 "bottom-up baseline estimates must cover every allocated subtask"
             )
-        total = estimates.total_effort_per_parent_output
-        total = convert_effort_quantity(total, baseline.unit)
-        if total.time_basis is not baseline.time_basis:
-            raise IncompatibleEffortUnitError(
-                "bottom-up baseline and supplied calibration must share a time basis"
-            )
-        if total.value <= 0:
+        total = sum(
+            (convert_effort_quantity(effort_product(estimate), baseline.unit).value
+             for estimate in estimates.values()),
+            0,
+        )
+        total_quantity = EffortQuantity(
+            value=total,
+            unit=baseline.unit,
+            time_basis=baseline.time_basis,
+        )
+        if total_quantity.value <= 0:
             raise MissingAccountingInputError(
                 "cannot calibrate absolute baseline effort from a zero bottom-up total"
             )
         converted_total = 0
-        for estimate in estimates.estimates:
-            effort = convert_effort_quantity(
-                estimate.expected_effort_per_parent_output, baseline.unit
-            )
+        for subtask_id, estimate in estimates.items():
+            effort = convert_effort_quantity(effort_product(estimate), baseline.unit)
             if effort.time_basis is not baseline.time_basis:
                 raise IncompatibleEffortUnitError(
                     "bottom-up subtask effort and supplied calibration must share a time basis"
                 )
             converted_total += effort.value
-            ratios[estimate.subtask_id] = effort.value / total.value
-        if converted_total != total.value:
+            ratios[subtask_id] = effort.value / total_quantity.value
+        if converted_total != total_quantity.value:
             raise MissingAccountingInputError(
                 "bottom-up baseline total must equal the sum of subtask effort"
             )
@@ -549,9 +557,12 @@ def _select_baseline_calibration(request):
     accounting_input = request.accounting_input
     if isinstance(accounting_input, AbsoluteEffortInput):
         return accounting_input.baseline_human_effort, "supplied"
-    bottom_up = request.task_decomposition.baseline_effort_estimation
-    if bottom_up is not None:
-        return bottom_up.total_effort_per_parent_output, "baseline_bottom_up"
+    subtasks = request.task_decomposition.operational_decomposition.operational_subtasks
+    estimates = [subtask.baseline_effort for subtask in subtasks if subtask.baseline_effort]
+    if estimates:
+        first = effort_product(estimates[0])
+        total = sum((effort_product(estimate).value for estimate in estimates), 0)
+        return first.model_copy(update={"value": total}), "baseline_bottom_up"
     raise MissingAccountingInputError(
         "activity-based transformation requires supplied or bottom-up baseline effort"
     )

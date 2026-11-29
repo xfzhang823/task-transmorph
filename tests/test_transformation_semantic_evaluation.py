@@ -118,8 +118,8 @@ def test_transformation_findings_are_exposed_without_mutating_accounting(
     assert transformed.semantic_evaluation.findings[0].message == message
     assert request.task == transformed.task_decomposition.operational_decomposition.task
     assert (
-        request.task_decomposition.operational_decomposition.parent_output_contract
-        == transformed.task_decomposition.operational_decomposition.parent_output_contract
+        request.task_decomposition.operational_decomposition.task_output_contract
+        == transformed.task_decomposition.operational_decomposition.task_output_contract
     )
     assert request.accounting == transformed.accounting
     assert isinstance(request, TransformationSemanticEvaluationRequest)
@@ -136,7 +136,7 @@ def test_reasonable_model_generated_occurrence_assumptions_are_not_rejected():
     transformed, request = run(evaluation())
 
     estimate = request.activity_effort_estimation.activity_effort_estimates[0]
-    assert estimate.expected_occurrences_per_parent_output == Decimal(1)
+    assert estimate.expected_occurrences_per_task_output == Decimal(1)
     assert transformed.semantic_evaluation.decision is SemanticEvaluationDecision.ACCEPT
 
 

@@ -94,8 +94,44 @@ def load_cached_transformation(
 
     path = ARTIFACTS[case_key]
     artifact = json.loads(path.read_text(encoding="utf-8"))
-    result = TransformationDecompositionResult.model_validate(artifact["result"])
+    result = TransformationDecompositionResult.model_validate(
+        _migrate_cached_result(artifact["result"])
+    )
     return artifact, result
+
+
+def _migrate_cached_result(value: dict[str, Any]) -> dict[str, Any]:
+    """Migrate persisted pre-consolidation benchmark JSON at its boundary."""
+    result = json.loads(json.dumps(value))
+    task = result["task_decomposition"]
+    operational = task["operational_decomposition"]
+    estimates = {
+        item["subtask_id"]: item
+        for item in operational.pop("baseline_effort_estimates", [])
+    }
+    operational["task_output_contract"] = operational.pop(
+        "parent_output_contract", None
+    )
+    for subtask in operational.get("operational_subtasks", []):
+        estimate = estimates.get(subtask["subtask_id"])
+        subtask.pop("relative_effort_weight", None)
+        subtask.pop("effort_rationale", None)
+        if estimate is not None:
+            estimate.pop("subtask_id", None)
+            estimate.pop("expected_effort_per_parent_output", None)
+            estimate["expected_occurrences_per_task_output"] = estimate.pop(
+                "expected_occurrences_per_parent_output"
+            )
+        subtask["baseline_effort"] = estimate
+    task.pop("baseline_effort_estimation", None)
+    for estimate in result.get("activity_effort_estimation", {}).get(
+        "activity_effort_estimates", []
+    ):
+        estimate["expected_occurrences_per_task_output"] = estimate.pop(
+            "expected_occurrences_per_parent_output"
+        )
+        estimate.pop("expected_effort_per_parent_output", None)
+    return result
 
 
 def cached_task_differences(case_key: str) -> dict[str, dict[str, str]]:

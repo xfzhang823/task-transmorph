@@ -73,9 +73,9 @@ allocation_weight_i = relative_weight_i / Σ relative_weight
 
 Occurrences are dimensionless expected counts per parent output. Active effort, expected subtask effort, and total baseline effort are `EffortQuantity` values with explicit units and time bases; canonical baseline estimates use `per_operation`. Weights and allocation ratios are dimensionless shares, **not** durations or capacity.
 
-`validate_baseline_effort_estimates()` canonicalizes compatible units and materializes expected-effort products. `_prepare_operational()` derives relative weights from those products; provider-supplied relative weights are not authoritative. `_allocate_baseline()` uses `allocate_effort()` to normalize them against a synthetic `W0 = 1.0` parent. A caller-supplied absolute baseline may also produce compatible absolute allocations.
+`validate_baseline_effort_estimates()` canonicalizes nested compatible effort operands. The application calculates products from occurrences and active effort at allocation and accounting boundaries. `_allocate_baseline()` uses `allocate_effort()` to normalize them against synthetic `W0 = 1.0`. A caller-supplied absolute baseline may also produce compatible absolute allocations.
 
-`OperationalSubtask.relative_effort_weight` is the operational-stage projection; `BaselineEffortAllocation.weight_ratio` is the frozen, transformation-facing allocation. They have the same canonical proportions but serve different contracts. Allocations also carry their source and may carry absolute effort.
+`BaselineEffortAllocation.weight_ratio` is the frozen, transformation-facing allocation projection and may also carry absolute effort.
 
 **Consistency before transformation.** `validate_task_decomposition_consistency()` checks products and totals exactly using `Decimal`, requires both estimate arrays to agree by `subtask_id`, verifies IDs and coverage, and checks relative and allocation ratios with an explicit `1e-9` tolerance for rounded representations. When total effort is zero, normalized shares are undefined, so relative weights and allocations must be absent. This validation runs before provider resolution or transformation stages, including when a host returns a previously serialized decomposition to the Transform API.
 

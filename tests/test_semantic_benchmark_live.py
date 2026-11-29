@@ -85,7 +85,7 @@ def test_optional_live_semantic_benchmark(provider_name, provider_factory, key_n
     assert result.provider_provenance
     assert provider_name in {item.provider_id for item in result.provider_provenance}
     report = render_review_artifact(case, result)
-    contract = result.task_decomposition.operational_decomposition.parent_output_contract
+    contract = result.task_decomposition.operational_decomposition.task_output_contract
     assert "## PARENT OUTPUT CONTRACT" in report
     assert f"Output unit: {contract.output_unit}" in report
     assert f"Completion boundary: {contract.completion_boundary}" in report

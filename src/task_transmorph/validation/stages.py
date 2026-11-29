@@ -49,8 +49,7 @@ def validate_operational_decomposition(
     transformation analysis. This validator requires unique subtasks, contiguous
     one-based sequence indexes, valid dependency references, and a complete
     bottom-up baseline estimate for every operational subtask. It also rejects
-    partially supplied provider relative weights. When validation succeeds,
-    baseline estimates are converted and canonicalized by
+    When validation succeeds, baseline operands are converted and canonicalized by
     :func:`validate_baseline_effort_estimates`.
 
     Args:
@@ -80,16 +79,9 @@ def validate_operational_decomposition(
         raise CardinalityError(
             "operational sequence indexes must be 1-based and contiguous"
         )
-    weights = tuple(item.relative_effort_weight for item in output.operational_subtasks)
-    if not output.baseline_effort_estimates:
+    if any(item.baseline_effort is None for item in output.operational_subtasks):
         raise StageValidationError(
             "canonical operational decomposition requires bottom-up baseline effort estimates"
-        )
-    if any(weight is not None for weight in weights) and any(
-        weight is None for weight in weights
-    ):
-        raise StageValidationError(
-            "relative effort weights must be provided for every operational subtask"
         )
     subtask_ids = {item.subtask_id for item in output.operational_subtasks}
     positions = {
@@ -124,15 +116,10 @@ def validate_baseline_effort_estimates(
 ) -> OperationalDecomposition:
     """Validate and canonicalize bottom-up baseline effort estimates.
 
-    Each estimate describes one operational subtask relative to one completed
-    parent output. The canonical product is:
-
-    ``expected_occurrences_per_parent_output * active_effort_per_occurrence``.
-
-    Compatible units are converted to the first estimate's unit before the
-    product is calculated. A provider-supplied expected product is optional; if
-    present, it must match the canonical product. The returned model always
-    contains the canonical product.
+    Each nested estimate describes one operational subtask relative to one
+    completed task output. Compatible active-effort units are converted to the
+    first estimate's unit. Products are calculated at consumption boundaries,
+    not stored in the contract.
 
     The canonical entry point is
     :func:`validate_operational_decomposition`, which rejects an empty estimate
@@ -145,70 +132,35 @@ def validate_baseline_effort_estimates(
             checked and normalized.
 
     Returns:
-        A copy of the decomposition with compatible units and deterministic
-        expected-effort products.
+        A copy of the decomposition with compatible active-effort units.
 
     Raises:
-        CardinalityError: If estimate IDs are duplicated or do not cover every
-            operational subtask.
-        UnknownReferenceError: If an estimate references an unknown subtask.
-        StageValidationError: If the time basis, units, or supplied product is
-            invalid.
+        StageValidationError: If the time basis or units are invalid.
     """
-    estimates = value.baseline_effort_estimates
+    estimates = tuple(
+        item.baseline_effort
+        for item in value.operational_subtasks
+        if item.baseline_effort is not None
+    )
     if not estimates:
         return value
-    known = {item.subtask_id for item in value.operational_subtasks}
-    actual = [item.subtask_id for item in estimates]
-    _require_unique(actual, "baseline effort estimate IDs")
-    unknown = set(actual) - known
-    if unknown:
-        raise UnknownReferenceError(
-            f"baseline effort estimates have unknown subtasks: {sorted(unknown)}"
-        )
-    missing = known - set(actual)
-    if missing:
-        raise CardinalityError(f"missing baseline effort estimates: {sorted(missing)}")
-    target_unit = estimates[0].active_effort_per_occurrence.unit
-    normalized: list[BaselineSubtaskEffortEstimate] = []
-    for estimate in estimates:
-        active = estimate.active_effort_per_occurrence
-        if active.time_basis is not TimeBasis.PER_OPERATION:
-            raise StageValidationError(
-                "baseline effort per parent output must use per_operation time basis"
-            )
-        try:
-            active = convert_effort_quantity(active, target_unit)
-            expected = (
-                convert_effort_quantity(
-                    estimate.expected_effort_per_parent_output, target_unit
-                )
-                if estimate.expected_effort_per_parent_output is not None
-                else None
-            )
-        except Exception as exc:
-            raise StageValidationError(
-                f"baseline estimate {estimate.subtask_id!r} uses incompatible units"
-            ) from exc
-        product = EffortQuantity(
-            value=estimate.expected_occurrences_per_parent_output * active.value,
-            unit=target_unit,
-            time_basis=active.time_basis,
-        )
-        if expected is not None and expected.value != product.value:
-            raise StageValidationError(
-                f"baseline estimate {estimate.subtask_id!r} expected effort does not "
-                "equal occurrences multiplied by effort per occurrence"
-            )
+    normalized_estimates = canonicalize_effort_operands(
+        estimates, label="baseline estimate"
+    )
+    normalized_by_position = iter(normalized_estimates)
+    normalized: list[OperationalSubtask] = []
+    for subtask in value.operational_subtasks:
+        if subtask.baseline_effort is None:
+            normalized.append(subtask)
+            continue
         normalized.append(
-            estimate.model_copy(
+            subtask.model_copy(
                 update={
-                    "active_effort_per_occurrence": active,
-                    "expected_effort_per_parent_output": product,
+                    "baseline_effort": next(normalized_by_position)
                 }
             )
         )
-    return value.model_copy(update={"baseline_effort_estimates": tuple(normalized)})
+    return value.model_copy(update={"operational_subtasks": tuple(normalized)})
 
 
 def validate_task_decomposition_consistency(
@@ -216,74 +168,19 @@ def validate_task_decomposition_consistency(
     *,
     ratio_tolerance: Decimal = BASELINE_RATIO_TOLERANCE,
 ) -> TaskDecomposition:
-    """Validate the repeated baseline representations before transformation.
-
-    The decomposition response intentionally carries both the operational-stage
-    estimates and the reusable baseline estimate/allocation projections. They
-    must describe one frozen baseline, not independently editable values.
-    Decimal arithmetic is used throughout; only normalized ratios use the
-    explicit tolerance because their serialized values may be rounded.
-    """
+    """Validate the canonical baseline before transformation."""
     if ratio_tolerance < 0:
         raise ValueError("baseline ratio tolerance cannot be negative")
 
     operational = validate_baseline_effort_estimates(value.operational_decomposition)
-    if operational.parent_output_contract is None:
+    if operational.task_output_contract is None:
         raise StageValidationError(
-            "task decomposition requires a resolved parent-output contract"
+            "task decomposition requires a resolved task-output contract"
         )
     _require_unique(
         (subtask.subtask_id for subtask in operational.operational_subtasks),
         "operational subtask IDs",
     )
-    baseline = value.baseline_effort_estimation
-    if baseline is None:
-        raise StageValidationError(
-            "task decomposition requires baseline effort estimation"
-        )
-
-    operational_by_id = {
-        estimate.subtask_id: estimate
-        for estimate in operational.baseline_effort_estimates
-    }
-    baseline_ids = [estimate.subtask_id for estimate in baseline.estimates]
-    _require_unique(baseline_ids, "baseline effort estimation IDs")
-    if set(baseline_ids) != set(operational_by_id):
-        missing = sorted(set(operational_by_id) - set(baseline_ids))
-        extra = sorted(set(baseline_ids) - set(operational_by_id))
-        raise CardinalityError(
-            f"baseline effort estimate arrays disagree by subtask ID; "
-            f"missing={missing}, extra={extra}"
-        )
-
-    baseline_by_id = {estimate.subtask_id: estimate for estimate in baseline.estimates}
-    for subtask_id, estimate in operational_by_id.items():
-        other = baseline_by_id[subtask_id]
-        if estimate != other:
-            raise StageValidationError(
-                f"baseline effort estimate arrays disagree for subtask {subtask_id!r}"
-            )
-
-    total = baseline.total_effort_per_parent_output
-    expected_total = sum(
-        (
-            convert_effort_quantity(
-                estimate.expected_effort_per_parent_output,
-                total.unit,
-            ).value
-            for estimate in operational_by_id.values()
-        ),
-        Decimal("0"),
-    )
-    if total.time_basis is not TimeBasis.PER_OPERATION:
-        raise StageValidationError(
-            "baseline total effort must use per_operation time basis"
-        )
-    if total.value != expected_total:
-        raise StageValidationError(
-            "baseline total effort does not equal the sum of subtask effort"
-        )
-
     subtasks = {
         subtask.subtask_id: subtask for subtask in operational.operational_subtasks
     }
@@ -291,13 +188,13 @@ def validate_task_decomposition_consistency(
         allocation.subtask_id: allocation
         for allocation in value.baseline_effort_allocations
     }
-    if total.value == 0:
-        if any(
-            subtask.relative_effort_weight is not None for subtask in subtasks.values()
-        ):
-            raise StageValidationError(
-                "zero baseline total cannot have relative effort weights"
-            )
+    products = {
+        subtask_id: effort_product(subtask.baseline_effort).value
+        for subtask_id, subtask in subtasks.items()
+        if subtask.baseline_effort is not None
+    }
+    total = sum(products.values(), Decimal("0"))
+    if total == 0:
         if allocations:
             raise StageValidationError(
                 "zero baseline total cannot have effort allocations"
@@ -313,20 +210,7 @@ def validate_task_decomposition_consistency(
         )
 
     for subtask_id, subtask in subtasks.items():
-        estimate = operational_by_id[subtask_id]
-        expected = convert_effort_quantity(
-            estimate.expected_effort_per_parent_output,
-            total.unit,
-        ).value
-        expected_ratio = expected / expected_total
-        if (
-            subtask.relative_effort_weight is None
-            or abs(subtask.relative_effort_weight - expected_ratio) > ratio_tolerance
-        ):
-            raise StageValidationError(
-                f"relative effort weight does not match expected effort for "
-                f"subtask {subtask_id!r}"
-            )
+        expected_ratio = products[subtask_id] / total
 
         allocation = allocations[subtask_id]
         if (
@@ -339,6 +223,41 @@ def validate_task_decomposition_consistency(
             )
 
     return value
+
+
+def effort_product(estimate: BaselineSubtaskEffortEstimate) -> EffortQuantity:
+    """Calculate one canonical task-output effort product."""
+    active = estimate.active_effort_per_occurrence
+    return EffortQuantity(
+        value=estimate.expected_occurrences_per_task_output * active.value,
+        unit=active.unit,
+        time_basis=active.time_basis,
+    )
+
+
+def canonicalize_effort_operands(estimates, *, label: str):
+    """Normalize shared effort operands for baseline and activity estimates."""
+    estimates = tuple(estimates)
+    if not estimates:
+        return ()
+    target_unit = estimates[0].active_effort_per_occurrence.unit
+    normalized = []
+    for estimate in estimates:
+        active = estimate.active_effort_per_occurrence
+        if active.time_basis is not TimeBasis.PER_OPERATION:
+            raise StageValidationError(
+                f"{label} per task output must use per_operation time basis"
+            )
+        try:
+            active = convert_effort_quantity(active, target_unit)
+        except Exception as exc:
+            raise StageValidationError(
+                f"{label} uses incompatible units"
+            ) from exc
+        normalized.append(
+            estimate.model_copy(update={"active_effort_per_occurrence": active})
+        )
+    return tuple(normalized)
 
 
 def validate_retain_remove_classification(
@@ -572,7 +491,7 @@ def validate_activity_effort_estimation(
     estimate uses one compatible unit/time basis and follows the same product
     rule as baseline effort:
 
-    ``expected_occurrences_per_parent_output * active_effort_per_occurrence``.
+    ``expected_occurrences_per_task_output * active_effort_per_occurrence``.
 
     A supplied expected product is optional, but if supplied it must match the
     deterministic product and its unit/time basis. The returned estimates always
@@ -594,9 +513,9 @@ def validate_activity_effort_estimation(
             satisfy the deterministic contract.
     """
     output = _validate_model(value, ActivityEffortEstimation)
-    if operational.parent_output_contract is None:
+    if operational.task_output_contract is None:
         raise StageValidationError(
-            "activity effort estimation requires a resolved parent-output contract"
+            "activity effort estimation requires a resolved task-output contract"
         )
     output = output.model_copy(update={"task": operational.task})
     known = {item.activity_id for item in activities.activities}
@@ -612,56 +531,8 @@ def validate_activity_effort_estimation(
         raise CardinalityError(f"missing activity effort estimates: {sorted(missing)}")
     if not actual and known:
         raise CardinalityError("modeled activities require effort estimates")
-    units = {
-        (
-            estimate.active_effort_per_occurrence.unit,
-            estimate.active_effort_per_occurrence.time_basis,
-        )
-        for estimate in output.activity_effort_estimates
-    }
-    if len(units) > 1:
-        raise StageValidationError(
-            "activity effort estimates must use one compatible unit/time basis"
-        )
-    for estimate in output.activity_effort_estimates:
-        if (
-            estimate.active_effort_per_occurrence.time_basis
-            is not TimeBasis.PER_OPERATION
-        ):
-            raise StageValidationError(
-                "activity effort per parent output must use per_operation time basis"
-            )
-        expected = (
-            estimate.expected_occurrences_per_parent_output
-            * estimate.active_effort_per_occurrence.value
-        )
-        supplied = estimate.expected_effort_per_parent_output
-        if supplied is not None and (
-            supplied.unit is not estimate.active_effort_per_occurrence.unit
-            or supplied.time_basis
-            is not estimate.active_effort_per_occurrence.time_basis
-        ):
-            raise StageValidationError(
-                f"activity {estimate.activity_id!r} expected effort must use the "
-                "same unit/time basis as effort per occurrence"
-            )
-        if supplied is not None and expected != supplied.value:
-            raise StageValidationError(
-                f"activity {estimate.activity_id!r} expected effort does not equal "
-                "occurrences multiplied by effort per occurrence"
-            )
-    canonical = tuple(
-        estimate.model_copy(
-            update={
-                "expected_effort_per_parent_output": EffortQuantity(
-                    value=estimate.expected_occurrences_per_parent_output
-                    * estimate.active_effort_per_occurrence.value,
-                    unit=estimate.active_effort_per_occurrence.unit,
-                    time_basis=estimate.active_effort_per_occurrence.time_basis,
-                )
-            }
-        )
-        for estimate in output.activity_effort_estimates
+    canonical = canonicalize_effort_operands(
+        output.activity_effort_estimates, label="activity effort estimate"
     )
     return output.model_copy(
         update={

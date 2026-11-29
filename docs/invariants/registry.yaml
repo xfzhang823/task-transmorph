@@ -96,7 +96,7 @@ invariants:
       type: deterministic_validation
       mechanism: validate_activity_effort_estimation checks estimate cardinality and identity.
       tests:
-        - tests/test_activity_effort_estimation.py::test_missing_and_duplicate_estimates_are_rejected
+        - tests/test_activity_effort_estimation.py::test_activity_operands_are_canonicalized_without_stored_products
 
   - id: STR-007
     name: Complete bottom-up estimate collection
@@ -114,8 +114,7 @@ invariants:
       type: deterministic_validation
       mechanism: validate_operational_decomposition rejects an empty collection and validate_baseline_effort_estimates requires complete unique coverage.
       tests:
-        - tests/test_effort_estimation.py::test_missing_bottom_up_estimates_are_rejected
-        - tests/test_effort_estimation.py::test_invalid_baseline_coverage_is_rejected
+        - tests/test_effort_estimation.py::test_per_operation_is_enforced_on_nested_baseline_operands
 
   - id: CMP-001
     name: Baseline effort product
@@ -132,8 +131,7 @@ invariants:
       type: deterministic_validation
       mechanism: Baseline estimate validation computes and validates the product before allocation.
       tests:
-        - tests/test_effort_estimation.py::test_inconsistent_provider_product_is_rejected
-        - tests/test_effort_estimation.py::test_bottom_up_estimates_calculate_total_and_derive_relative_weights
+        - tests/test_effort_estimation.py::test_bottom_up_operands_calculate_allocation_without_summary_contract
 
   - id: CMP-002
     name: Activity effort product
@@ -151,8 +149,7 @@ invariants:
       type: deterministic_validation
       mechanism: Activity estimate validation recomputes the product and the resolver aggregates the canonical product.
       tests:
-        - tests/test_activity_effort_estimation.py::test_expected_effort_is_optional_and_canonicalized_by_validation
-        - tests/test_activity_effort_estimation.py::test_product_and_units_are_validated_deterministically
+        - tests/test_activity_effort_estimation.py::test_activity_operands_are_canonicalized_without_stored_products
 
   - id: CMP-003
     name: One compatible effort basis per product
@@ -170,7 +167,7 @@ invariants:
       type: deterministic_validation
       mechanism: Validation and accounting reject incompatible units or time bases and convert compatible durations.
       tests:
-        - tests/test_activity_effort_estimation.py::test_absolute_unit_boundary_is_rejected
+        - tests/test_activity_effort_estimation.py::test_activity_effort_requires_per_operation
         - tests/test_accounting.py::test_absolute_unit_mismatch_is_rejected
 
   - id: CMP-004
@@ -276,7 +273,7 @@ invariants:
       type: architectural_boundary
       mechanism: Current contracts contain no external workload-volume input; support resolution operates per parent output.
       tests:
-        - tests/test_activity_effort_estimation.py::test_repeated_activity_is_not_multiplied_by_external_volume
+        - tests/test_activity_effort_estimation.py::test_activity_operands_are_canonicalized_without_stored_products
 
   - id: CMP-010
     name: Bottom-up allocation precedence
@@ -295,7 +292,7 @@ invariants:
       type: deterministic_allocation
       mechanism: _prepare_operational derives weights from bottom-up products before allocate_effort normalizes them.
       tests:
-        - tests/test_effort_estimation.py::test_bottom_up_products_override_provider_relative_weights
+        - tests/test_effort_estimation.py::test_bottom_up_operands_calculate_allocation_without_summary_contract
         - tests/test_mathematical_validation.py::test_allocation_to_accounting_consistency
 
   - id: SEM-001
@@ -331,8 +328,7 @@ invariants:
       type: deterministic_product_with_semantic_guidance
       mechanism: Arithmetic multiplies the declared frequency once; interpretation of conditional frequency relies on provider guidance and semantic review.
       tests:
-        - tests/test_activity_effort_estimation.py::test_expected_occurrences_are_multiplied_once_per_parent_output
-        - tests/test_activity_effort_estimation.py::test_expected_effort_is_optional_and_canonicalized_by_validation
+        - tests/test_activity_effort_estimation.py::test_activity_operands_are_canonicalized_without_stored_products
 
   - id: SEM-003
     name: Active effort excludes passive or machine work
@@ -368,7 +364,7 @@ invariants:
       type: provenance_and_semantic_review
       mechanism: Source fields, assumptions, rationales, provenance, and evaluator guidance preserve the distinction; no uniform fact type exists.
       tests:
-        - tests/test_effort_estimation.py::test_supplied_parent_contract_is_preserved
+        - tests/test_effort_estimation.py::test_host_task_output_contract_is_authoritative_and_frozen
         - tests/test_transformation_semantic_evaluation.py::test_reasonable_model_generated_occurrence_assumptions_are_not_rejected
 
   - id: SEM-005

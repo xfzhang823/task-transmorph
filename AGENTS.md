@@ -4,6 +4,8 @@
 
 This repository is a task and transformation decomposition library. It does not own workflow execution, capacity computation, scenarios, simulation, Monte Carlo, grid search, workforce planning, or alternative-scenario management.
 
+**Where to read next:** `contracts/` → [`README`](src/task_transmorph/contracts/README.md) + [decomposition model](docs/reference/DECOMPOSITION_MODEL.md); `domain/` → [`README`](src/task_transmorph/domain/README.md) + [accounting model](docs/reference/ACCOUNTING_MODEL.md); `application/` → [`README`](src/task_transmorph/application/README.md); `validation/` → [`README`](src/task_transmorph/validation/README.md); `providers/` → [`README`](src/task_transmorph/providers/README.md); invariants → [registry](docs/invariants/registry.yaml) + [audit](docs/invariants/AUDIT.md).
+
 ## Canonical flow
 
 ```text
@@ -16,7 +18,7 @@ decompose_transformation()
 TransformationDecompositionResult
 ```
 
-`decompose()` is convenience composition only.
+`decompose()` is convenience composition only. `estimate_transformation()` is the opt-in normalized bridge: it constructs `W0 = 1.0` accounting itself and does not weaken `decompose_transformation()`'s explicit accounting-input contract.
 
 ## Ownership rules
 
@@ -25,8 +27,11 @@ TransformationDecompositionResult
 - `src/task_transmorph/domain/accounting.py` owns deterministic accounting mathematics.
 - Providers propose semantic facts; they do not provide authoritative accounting metrics.
 - Transformation decomposition consumes an existing `TaskDecomposition` and must not regenerate it.
-- Complete bottom-up effort estimates are mandatory for canonical baseline decomposition.
-- Calculate each subtask's expected effort per parent output as `expected_occurrences_per_parent_output × active_effort_per_occurrence`; those products are the canonical allocation source.
+- Complete bottom-up effort estimates are mandatory for canonical baseline decomposition (`validate_baseline_effort_estimates()` preserves an empty collection only when called directly).
+- Calculate each subtask's expected effort per task output as `expected_occurrences_per_task_output × active_effort_per_occurrence`; those products are the canonical allocation source.
+- Canonical baseline validation requires a resolved task-output contract (`output_unit` / `completion_boundary`).
+- Transformation stages run in fixed order: RETAIN/REMOVE classification → agentic task synthesis → human-agent activity modeling → activity-effort estimation.
+- Semantic evaluation is advisory: baseline evaluation may trigger at most two bounded repairs; transformation evaluation is diagnostic-only and never mutates accounting.
 - Normalize the derived weights to `W0 = 1.0` by calling the deterministic allocation utility; measured `baseline_effort` is optional and only materializes absolute values.
 - Do not add host-weight or allocator alternatives, equal-effort fallbacks, or a separate public allocation stage.
 
@@ -38,9 +43,10 @@ TransformationDecompositionResult
 - Preserve the post-transformation relationship: `W1 = retained_human_work + resolved_support_work`.
 - Gross removal is not net reduction; support work can reduce, eliminate, or exceed the gross reduction.
 - Do not invent or duplicate accounting formulas. `src/task_transmorph/domain/accounting.py` is the sole accounting authority.
+- Keep accounting modes explicit: normalized ratios are comparison units, never hours or capacity; absolute mode requires compatible `EffortQuantity` inputs.
 - Do not mix incompatible units, time bases, ratio denominators, or normalization bases.
 
-See [`docs/reference/ACCOUNTING_MODEL.md`](docs/reference/ACCOUNTING_MODEL.md) for the detailed definitions, provenance, conversions, and edge behavior.
+See [`docs/reference/ACCOUNTING_MODEL.md`](docs/reference/ACCOUNTING_MODEL.md) for accounting detail and [`docs/reference/DECOMPOSITION_MODEL.md`](docs/reference/DECOMPOSITION_MODEL.md) / [`docs/README.md`](docs/README.md) for decomposition semantics and the documentation index.
 
 ## Forbidden regressions
 
@@ -50,6 +56,8 @@ See [`docs/reference/ACCOUNTING_MODEL.md`](docs/reference/ACCOUNTING_MODEL.md) f
 - Do not make core imports eagerly require optional provider SDKs.
 - Do not add compatibility shims without concrete caller evidence.
 - Do not silently change accounting semantics, support-ratio bases, units, tolerances, or zero-denominator behavior.
+- Do not multiply per-task-output effort by external claims, tickets, invoices, or other period volume; volume and capacity stay downstream.
+- Do not read, stage, or commit `.env`; it is gitignored and may contain secrets.
 
 ## Change guidance
 
@@ -91,7 +99,8 @@ failing test. The registry is descriptive and is not loaded at runtime.
 The behavioral coverage audit identifies `CMP-001` (baseline effort product),
 `CMP-005` (W0 baseline partition), and `CMP-010` (bottom-up allocation
 precedence) as important computational contracts with dedicated regression
-coverage.
+coverage. `CMP-009` and `SEM-001` remain `partial`, not fully machine-enforced
+gates.
 
 ## Verification
 

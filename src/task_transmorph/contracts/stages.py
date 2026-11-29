@@ -11,7 +11,7 @@ it. Stage names are enumerated by ``ProviderStage`` and recorded per call as
 The five stages, in dependency order:
 
 **Operational decomposition** (``OperationalDecomposition``)
-    The baseline stage, run by ``decompose_task()``. It defines the parent
+    The baseline stage, run by ``decompose_task()``. It defines the task
     output and its completion boundary, proposes the observable human subtasks
     in execution order, and attaches one bottom-up effort estimate per subtask
     (expected occurrences multiplied by active effort). It describes work as it
@@ -84,8 +84,8 @@ class TaskReference(BaseModel):
     )
 
 
-class ParentOutputContract(BaseModel):
-    """Semantic definition of one completed parent-task output.
+class TaskOutputContract(BaseModel):
+    """Semantic definition of one completed task output.
 
     The output unit is the denominator for every baseline subtask estimate.
     Scope exclusions document downstream work that must not be included in
@@ -124,17 +124,9 @@ class OperationalSubtask(BaseModel):
     description: str | None = Field(
         default=None, description="Observable work performed for this subtask."
     )
-    relative_effort_weight: Decimal | None = Field(
+    baseline_effort: "BaselineSubtaskEffortEstimate | None" = Field(
         default=None,
-        gt=0,
-        description=(
-            "Provider response field retained for compatibility; canonical "
-            "baseline validation derives the allocation from bottom-up effort estimates."
-        ),
-    )
-    effort_rationale: str = Field(
-        min_length=1,
-        description="Reasoning about occurrences and active effort for this subtask.",
+        description="Bottom-up baseline effort inputs for this subtask.",
     )
     depends_on: tuple[str, ...] = Field(
         default=(), description="Subtask IDs that must precede this subtask."
@@ -151,21 +143,14 @@ class OperationalDecomposition(BaseModel):
 
     task: TaskReference
     operational_subtasks: tuple[OperationalSubtask, ...] = Field(min_length=1)
-    parent_output_contract: ParentOutputContract | None = None
-    baseline_effort_estimates: tuple["BaselineSubtaskEffortEstimate", ...] = Field(
-        default=(),
-        description=(
-            "Bottom-up estimates required by canonical baseline validation; "
-            "the empty default remains available for intermediate semantic/evaluation models."
-        ),
-    )
+    task_output_contract: TaskOutputContract | None = None
     provenance_refs: tuple[ProvenanceRef, ...] = ()
 
 
 class BaselineSubtaskEffortEstimate(BaseModel):
     """Bottom-up pre-AI effort estimate for one baseline subtask.
 
-    The estimate is expressed per parent-task output. Its expected effort is
+    The estimate is expressed per task output. Its expected effort is
     deterministically defined as expected occurrences multiplied by active
     human effort for one occurrence. It excludes passive waiting, machine
     processing, and downstream work outside the parent boundary.
@@ -173,21 +158,11 @@ class BaselineSubtaskEffortEstimate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    subtask_id: str = Field(
-        min_length=1, description="Baseline subtask receiving this estimate."
-    )
-    expected_occurrences_per_parent_output: Decimal = Field(
-        ge=0, description="Expected executions for one parent output."
+    expected_occurrences_per_task_output: Decimal = Field(
+        ge=0, description="Expected executions for one task output."
     )
     active_effort_per_occurrence: EffortQuantity = Field(
         description="Active human effort for one execution; excludes waiting and machine work."
-    )
-    expected_effort_per_parent_output: EffortQuantity | None = Field(
-        default=None,
-        description=(
-            "Application-calculated expected occurrences multiplied by active "
-            "effort; optional in provider input and canonicalized during validation."
-        ),
     )
     rationale: str = Field(
         min_length=1, description="Provider explanation for the estimate."
@@ -204,31 +179,14 @@ class BaselineSubtaskEffortEstimate(BaseModel):
         default=(), description="References supporting the estimate."
     )
 
-    @field_validator("expected_occurrences_per_parent_output", mode="before")
+    @field_validator("expected_occurrences_per_task_output", mode="before")
     @classmethod
     def finite_occurrences(cls, value):
         """Reject non-finite occurrence expectations before multiplication."""
         result = Decimal(str(value))
         if not result.is_finite():
-            raise ValueError("baseline occurrences must be finite")
+            raise ValueError("baseline task-output occurrences must be finite")
         return result
-
-
-class BaselineEffortEstimation(BaseModel):
-    """Validated total of bottom-up baseline effort estimates.
-
-    ``total_effort_per_parent_output`` is the sum of all subtask expected
-    efforts in one compatible unit and time basis. Relative effort weights are
-    derived from these values when the total is positive; this record never
-    represents resource capacity or workflow demand.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    task: TaskReference
-    estimates: tuple[BaselineSubtaskEffortEstimate, ...]
-    total_effort_per_parent_output: EffortQuantity
-    provenance_refs: tuple[ProvenanceRef, ...] = ()
 
 
 class BaselineEffortAllocation(BaseModel):
@@ -275,9 +233,6 @@ class TaskDecomposition(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     operational_decomposition: OperationalDecomposition
-    baseline_effort_estimation: BaselineEffortEstimation | None = Field(
-        default=None, description="Bottom-up estimates and assumptions, when returned."
-    )
     baseline_effort_allocations: tuple[BaselineEffortAllocation, ...] = Field(
         default=(), description="Frozen allocation of baseline effort across subtasks."
     )
@@ -433,7 +388,7 @@ class ActivityEffortEstimate(BaseModel):
 
     The provider supplies the two inputs and a rationale:
 
-    ``expected_occurrences_per_parent_output``
+    ``expected_occurrences_per_task_output``
         The expected number of times the activity occurs for one parent
         output. A conditional activity uses its frequency across all parent
         outputs here, so its probability is applied once.
@@ -442,7 +397,7 @@ class ActivityEffortEstimate(BaseModel):
         Active human work for one execution of the activity. Passive waiting,
         autonomous agent execution, and machine processing are excluded.
 
-    ``expected_effort_per_parent_output`` must equal occurrences multiplied by
+    ``expected_effort_per_task_output`` must equal occurrences multiplied by
     effort per occurrence. Application validation checks that relationship and
     uses the deterministic product for accounting conversion.
     """
@@ -452,14 +407,11 @@ class ActivityEffortEstimate(BaseModel):
     activity_id: str = Field(
         min_length=1, description="Human-agent activity receiving this estimate."
     )
-    expected_occurrences_per_parent_output: Decimal = Field(
-        ge=0, description="Expected activity executions for one parent output."
+    expected_occurrences_per_task_output: Decimal = Field(
+        ge=0, description="Expected activity executions for one task output."
     )
     active_effort_per_occurrence: EffortQuantity = Field(
         description="Active human effort per execution; excludes waiting and AI execution."
-    )
-    expected_effort_per_parent_output: EffortQuantity | None = Field(
-        default=None, description="Expected occurrences multiplied by active effort."
     )
     rationale: str = Field(
         min_length=1, description="Provider explanation for the activity estimate."
@@ -471,13 +423,13 @@ class ActivityEffortEstimate(BaseModel):
         default=(), description="References supporting the estimate."
     )
 
-    @field_validator("expected_occurrences_per_parent_output", mode="before")
+    @field_validator("expected_occurrences_per_task_output", mode="before")
     @classmethod
     def finite_occurrences(cls, value):
         """Reject non-finite occurrence values before effort arithmetic."""
         result = Decimal(str(value))
         if not result.is_finite():
-            raise ValueError("activity occurrences must be finite")
+            raise ValueError("activity task-output occurrences must be finite")
         return result
 
 
@@ -513,7 +465,7 @@ class NormalizedWorkEstimate(BaseModel):
     baseline_work_units: Decimal = Field(ge=0)
     retained_work_units: Decimal = Field(ge=0)
     gross_removed_work_units: Decimal = Field(ge=0)
-    estimate_source: Literal["relative_effort_weight", "model_classification"]
+    estimate_source: Literal["model_classification"]
     assumption: str = Field(min_length=1)
     rationale: str = Field(min_length=1)
 
@@ -579,7 +531,6 @@ __all__ = [
     "AgenticTask",
     "AgenticTaskSynthesis",
     "BaselineEffortAllocation",
-    "BaselineEffortEstimation",
     "BaselineSubtaskEffortEstimate",
     "ClassifiedSubtask",
     "HumanAgentActivity",
@@ -588,7 +539,7 @@ __all__ = [
     "NormalizedWorkEstimate",
     "OperationalDecomposition",
     "OperationalSubtask",
-    "ParentOutputContract",
+    "TaskOutputContract",
     "RetainRemoveClassification",
     "TaskDecomposition",
     "TaskReference",

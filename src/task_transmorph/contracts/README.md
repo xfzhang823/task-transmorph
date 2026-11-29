@@ -63,12 +63,12 @@ The numeric vocabulary shared by every other module.
 Identity and scope:
 
 - `TaskReference` — the operational task identity. It never selects a provider, model, scenario, or accounting mode.
-- `ParentOutputContract` — `output_unit`, `completion_boundary`, `scope_exclusions`, and a `source` recording whether the boundary was `supplied`, `provider_inferred`, or `application_inferred`.
+- `TaskOutputContract` — `output_unit`, `completion_boundary`, `scope_exclusions`, and a `source` recording whether the boundary was `supplied`, `provider_inferred`, or `application_inferred`.
 
 Baseline decomposition:
 
 - `OperationalSubtask` / `OperationalDecomposition` — observable human work; `sequence_index`, `depends_on`, and effort rationale.
-- `BaselineSubtaskEffortEstimate` / `BaselineEffortEstimation` — bottom-up estimates per parent output. Expected effort is defined as `expected_occurrences_per_parent_output × active_effort_per_occurrence`; the application computes and checks that product.
+- `BaselineSubtaskEffortEstimate` — nested bottom-up operands per task output. Expected effort is defined as `expected_occurrences_per_task_output × active_effort_per_occurrence`; the application computes that product without storing it.
 - `BaselineEffortAllocation` — one subtask's frozen share; must carry `effort` or `weight_ratio`, and records `allocation_source` (`estimated` / `host`).
 - `TaskDecomposition` — the reusable baseline: the operational decomposition owns the canonical parent-output contract; estimates, allocations, and provenance are derived projections. Re-validates that allocations uniquely and completely cover the subtasks when any are present.
 
@@ -77,7 +77,7 @@ Transformation stages:
 - `ClassifiedSubtask` / `RetainRemoveClassification` — identity-preserving labels. A row may carry absolute `effort` or `baseline_effort_ratio`, never both. Provider JSON may use upper- or lower-case labels.
 - `AgenticTask` / `AgenticTaskSynthesis` — AI responsibilities assembled from removed subtasks: description, required inputs, expected outputs.
 - `HumanAgentActivityCategory` / `HumanAgentActivity` / `HumanAgentActivityModel` — semantic human activities (`AI_INTERACTION` / `AI_VERIFICATION`) with trigger and expected action. No effort, occurrences, or durations on the activity itself.
-- `ActivityEffortEstimate` / `ActivityEffortEstimation` — occurrences per parent output and active effort per occurrence, one estimate per modeled activity. Application validation requires `expected_effort_per_parent_output` to equal their product.
+- `ActivityEffortEstimate` / `ActivityEffortEstimation` — occurrences per task output and active effort per occurrence, one estimate per modeled activity. Application validation computes their product.
 
 Results:
 

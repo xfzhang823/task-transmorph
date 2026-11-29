@@ -14,7 +14,7 @@ from task_transmorph import (
     NormalizedAccountingInput,
     OperationalDecomposition,
     OperationalSubtask,
-    ParentOutputContract,
+    TaskOutputContract,
     RetainRemoveClassification,
     SupportWorkInput,
     SupportWorkInputs,
@@ -49,24 +49,10 @@ def normalized_amount(value):
 def make_operational():
     return OperationalDecomposition(
         task=TASK,
-        parent_output_contract=ParentOutputContract(
+        task_output_contract=TaskOutputContract(
             output_unit="One account update processed",
             completion_boundary="The account record is updated.",
             source="provider_inferred",
-        ),
-        baseline_effort_estimates=tuple(
-            BaselineSubtaskEffortEstimate(
-                subtask_id=f"sub-{index}",
-                expected_occurrences_per_parent_output=1,
-                active_effort_per_occurrence=EffortQuantity(
-                    value=value, unit=UNIT, time_basis=PER_OPERATION
-                ),
-                expected_effort_per_parent_output=EffortQuantity(
-                    value=value, unit=UNIT, time_basis=PER_OPERATION
-                ),
-                rationale="Usually occurs once.",
-            )
-            for index, value in enumerate((30, 40, 30), start=1)
         ),
         operational_subtasks=(
             OperationalSubtask(
@@ -74,14 +60,22 @@ def make_operational():
                 subtask_id="sub-1",
                 subtask_name="Receive account request",
                 description="Log the incoming customer request.",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=EffortQuantity(value=30, unit=UNIT, time_basis=PER_OPERATION),
+                    rationale="Usually occurs once.",
+                ),
             ),
             OperationalSubtask(
                 sequence_index=2,
                 subtask_id="sub-2",
                 subtask_name="Verify requester identity",
                 description="Confirm the requester is authorized.",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=EffortQuantity(value=40, unit=UNIT, time_basis=PER_OPERATION),
+                    rationale="Usually occurs once.",
+                ),
                 depends_on=("sub-1",),
             ),
             OperationalSubtask(
@@ -89,7 +83,11 @@ def make_operational():
                 subtask_id="sub-3",
                 subtask_name="Update account record",
                 description="Apply the approved account change.",
-                effort_rationale="Usually occurs once.",
+                baseline_effort=BaselineSubtaskEffortEstimate(
+                    expected_occurrences_per_task_output=1,
+                    active_effort_per_occurrence=EffortQuantity(value=30, unit=UNIT, time_basis=PER_OPERATION),
+                    rationale="Usually occurs once.",
+                ),
                 depends_on=("sub-2",),
             ),
         ),
@@ -210,19 +208,20 @@ def test_staged_pipeline_preserves_canonical_normalized_accounting():
 def test_staged_pipeline_preserves_frozen_baseline_partition_with_support_work():
     operational = make_operational().model_copy(
         update={
-            "baseline_effort_estimates": tuple(
-                estimate.model_copy(
+            "operational_subtasks": tuple(
+                subtask.model_copy(
                     update={
-                        "active_effort_per_occurrence": EffortQuantity(
-                            value=value, unit=UNIT, time_basis=PER_OPERATION
-                        ),
-                        "expected_effort_per_parent_output": EffortQuantity(
-                            value=value, unit=UNIT, time_basis=PER_OPERATION
+                        "baseline_effort": subtask.baseline_effort.model_copy(
+                            update={
+                                "active_effort_per_occurrence": EffortQuantity(
+                                    value=value, unit=UNIT, time_basis=PER_OPERATION
+                                )
+                            }
                         ),
                     }
                 )
-                for estimate, value in zip(
-                    make_operational().baseline_effort_estimates, (40, 20, 60)
+                for subtask, value in zip(
+                    make_operational().operational_subtasks, (40, 20, 60)
                 )
             )
         }

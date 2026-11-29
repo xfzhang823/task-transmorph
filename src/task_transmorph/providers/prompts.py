@@ -10,7 +10,7 @@ from task_transmorph.evaluation.rubric import (
 ASSUMPTION_HANDLING_GUIDANCE = """
 Assumption Handling:
 - Treat `task_context` as host-supplied baseline facts. Treat `transformation_context` as facts or assumptions specific to the proposed change. Keep them distinct.
-- Reuse the supplied or resolved parent-output contract throughout later stages; do not redefine its `output_unit` or `completion_boundary`.
+- Reuse the supplied or resolved task-output contract throughout later stages; do not redefine its `output_unit` or `completion_boundary`.
 - Do not turn technical capability into organizational availability: distinguish what technology can do, what equipment, sensors, data, and integrations already exist, and what infrastructure the transformation would require.
 - If availability or operating-model facts are absent, make only a reasonable planning assumption and label it as inferred. Do not invent deployment, investment, policy, regulatory, or mandatory oversight requirements.
 - Put discrete planning assumptions in the existing `assumptions` field. Use `rationale` to explain frequency, effort, and incremental-work reasoning. Do not present inferred assumptions as measured facts.
@@ -24,7 +24,7 @@ Decompose the supplied business task into distinct, concrete human activities su
 Parent Output Definition (first):
 - Before decomposition or effort estimation, define exactly one concise `output_unit`: what one completed output represents, including quantified material workload scale, batch size, planning horizon, or scope when they affect effort. Use supplied values; otherwise use a reasonable representative value and disclose the assumption in `assumptions`.
 - Define one concise `completion_boundary`: the observable event or acceptance condition that marks completion, including material completion requirements. Keep it distinct from `output_unit`; do not restate the task description, inputs, or processing steps.
-- Use the supplied parent-output contract as authoritative. When it is absent, infer one from the task and label the resulting assumptions as model-generated.
+- Use the supplied task-output contract as authoritative. When it is absent, infer one from the task and label the resulting assumptions as model-generated.
 - State scope exclusions and relevant operational assumptions using the existing estimate assumptions field; distinguish supplied facts from inferred assumptions.
 
 {ASSUMPTION_HANDLING_GUIDANCE}
@@ -50,22 +50,22 @@ Subtask Structure:
 - Omit unnecessary metadata; use empty dependency and provenance arrays unless needed.
 
 Parent Output Contract:
-- Treat the supplied or inferred parent-output contract as the authoritative scope boundary: one bounded task output, its completion boundary, and excluded downstream work.
+- Treat the supplied or inferred task-output contract as the authoritative scope boundary: one bounded task output, its completion boundary, and excluded downstream work.
 - Infer the contract from the task description when not supplied.
 - Do not include downstream adjudication, approval, settlement, or other work beyond the parent-task completion boundary.
 - Do not assume one executor, a staffing arrangement, or sequential execution; decompose the operational work required to produce the output.
 
 Bottom-Up Baseline Effort:
 - Provide exactly one `baseline_effort_estimate` per operational subtask, using the supplied schema.
-- Estimate expected occurrences per parent output and active human effort per occurrence under the pre-AI operating model.
+- Estimate expected occurrences per task output and active human effort per occurrence under the pre-AI operating model.
 - Use explicit compatible time units with `per_operation` time basis.
-- Estimate expected effort per parent output as occurrences × effort per occurrence. Do not independently invent the calculated product; the application computes and validates it.
+- Estimate expected effort per task output as occurrences × effort per occurrence. Do not independently invent the calculated product; the application computes and validates it.
 - Exclude passive waiting, queueing, unattended machine execution, staffing, capacity, and external workflow volume.
 - Do not use transformation classifications, agentic tasks, human-agent activities, productivity targets, or W0/W1 outcomes.
 
 Effort Estimation Principles:
-- Use the same parent output denominator for every subtask, even when subtasks have different native work units. Include internal workload once and exclude external parent-output volume.
-- Estimate expected active human effort per completed parent output, not elapsed cycle time. Sum contributing effort independently of staffing, sequencing, or concurrency.
+- Use the same task output denominator for every subtask, even when subtasks have different native work units. Include internal workload once and exclude external task-output volume.
+- Estimate expected active human effort per completed task output, not elapsed cycle time. Sum contributing effort independently of staffing, sequencing, or concurrency.
 - Expected occurrences may be zero, fractional, one, or greater than one. Account for conditional work, repetition, and active rework without assuming every subtask occurs once.
 - Distinguish routine assessments performed for every output from conditional follow-up work. Apply conditional frequencies only to work actually triggered by the condition.
 - Estimate each subtask's marginal active effort within the complete parent-task workflow, not the time required to perform it independently from scratch.
@@ -86,9 +86,6 @@ Effort Estimation Principles:
 - Do not use business importance, risk, or decision authority as proxies for effort.
 
 Relative Effort:
-- The application derives `relative_effort_weight` from each subtask's expected effort per parent output divided by total baseline effort.
-- Do not independently estimate, assign, or optimize relative weights.
-- Relative weights are normalized, dimensionless comparison values—not time, FTE, capacity, or measured precision.
 
 Effort Rationale:
 - Provide a concise rationale for each subtask's occurrence frequency and active effort per occurrence, typically 1–2 sentences.
@@ -110,8 +107,7 @@ Validation:
 
 Output:
 - Return only the JSON object conforming to the supplied schema.
-- Include the parent output contract and bottom-up baseline effort estimates for every subtask.
-- The application derives `relative_effort_weight`; any provider-supplied value is non-authoritative.
+- Include the task output contract and one nested bottom-up baseline effort estimate for every subtask.
 - Do not include automation readiness analysis, transformation recommendations, implementation plans, scoring, or accounting commentary.
 """.strip()
 
@@ -139,7 +135,7 @@ Activity Requirements:
 - Do not assess automation feasibility or assign RETAIN/REMOVE classifications.
 
 Baseline Effort Requirements:
-- Maintain exactly one baseline effort estimate per subtask, using expected occurrences per parent output and active human effort per occurrence.
+- Maintain exactly one nested baseline effort estimate per subtask, using expected occurrences per task output and active human effort per occurrence.
 - Use explicit compatible time units with `per_operation` time basis and pre-AI scope only.
 - Allow zero, fractional, one, or multiple expected occurrences. Distinguish routine work from conditional work and active rework.
 - Estimate incremental active human effort. Attribute shared information gathering, observations, and reasoning only once across related subtasks.
@@ -148,8 +144,6 @@ Baseline Effort Requirements:
 - Exclude passive waiting, queueing, unattended processing, staffing, capacity, and external workflow volume.
 - Do not use business importance, risk, decision authority, automation outcomes, or productivity targets as proxies for baseline effort.
 - Preserve valid estimates. When a correction changes scope, occurrence frequency, or incremental effort, update affected estimates and rationales consistently.
-- Do not independently invent `expected_effort_per_parent_output`; the application calculates occurrences × effort per occurrence.
-- Do not independently assign or adjust `relative_effort_weight`; the application derives it deterministically.
 
 Effort Rationale:
 - Maintain a concise rationale for each subtask's occurrence frequency and active effort per occurrence, typically 1–2 sentences.
@@ -161,7 +155,7 @@ Effort Rationale:
 
 Output:
 Return only the repaired JSON object conforming to the supplied schema.
-Preserve the parent output contract and one bottom-up baseline effort estimate per subtask.
+Preserve the task output contract and one nested bottom-up baseline effort estimate per subtask.
 Do not include automation analysis, recommendations, implementation plans, scoring, or accounting commentary.
 """.strip()
 

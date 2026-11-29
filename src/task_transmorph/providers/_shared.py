@@ -63,9 +63,9 @@ def _operational_payload(operational) -> dict[str, Any]:
     """Serialize only operational semantics needed by transformation stages."""
     return {
         "task": operational.task.model_dump(mode="json"),
-        "parent_output_contract": (
-            operational.parent_output_contract.model_dump(mode="json")
-            if operational.parent_output_contract
+        "task_output_contract": (
+            operational.task_output_contract.model_dump(mode="json")
+            if operational.task_output_contract
             else None
         ),
         "operational_subtasks": [
@@ -93,9 +93,9 @@ def stage_payload(stage_request: Any) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "task": request.task.model_dump(mode="json"),
             "task_context": context,
-            "parent_output_contract": (
-                request.parent_output_contract.model_dump(mode="json")
-                if request.parent_output_contract
+            "task_output_contract": (
+                request.task_output_contract.model_dump(mode="json")
+                if request.task_output_contract
                 else None
             ),
         }

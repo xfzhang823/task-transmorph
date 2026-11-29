@@ -53,7 +53,14 @@ def resolve_activity_support_work(
         activity = by_id[estimate.activity_id]
         category = activity.category
         target = category
-        expected_effort = estimate.expected_effort_per_parent_output
+        expected_effort = EffortQuantity(
+            value=(
+                estimate.expected_occurrences_per_task_output
+                * estimate.active_effort_per_occurrence.value
+            ),
+            unit=estimate.active_effort_per_occurrence.unit,
+            time_basis=estimate.active_effort_per_occurrence.time_basis,
+        )
         if selected_baseline is not None:
             try:
                 expected_effort = convert_effort_quantity(

@@ -78,17 +78,15 @@ Raises `StageValidationError`, `CardinalityError`, `StageDependencyError`, or `U
 
 ### `validate_baseline_effort_estimates(value)`
 
-Validates and canonicalizes bottom-up baseline estimates. Each row describes one subtask relative to one completed parent output, and the canonical product is:
+Validates and canonicalizes nested bottom-up baseline operands. Each estimate describes one subtask relative to one completed task output, and the canonical product is:
 
 ```text
-expected_occurrences_per_parent_output × active_effort_per_occurrence
+expected_occurrences_per_task_output × active_effort_per_occurrence
 ```
 
-- Estimate IDs must be unique and must cover every operational subtask exactly once.
 - `active_effort_per_occurrence` must use `TimeBasis.PER_OPERATION`.
-- Compatible units are converted to the first estimate's unit before multiplication; incompatible units raise `StageValidationError`.
-- A provider-supplied `expected_effort_per_parent_output` is optional, but if present it must equal the computed product.
-- The returned model always carries the computed product.
+- Compatible units are converted to the first estimate's unit; incompatible units raise `StageValidationError`.
+- The product is calculated at allocation and accounting boundaries, not stored.
 
 When called directly with an empty estimate collection, this helper returns the input unchanged so intermediate provider/evaluation models can still be inspected. The mandatory-coverage rule is enforced by `validate_operational_decomposition`, which is the canonical entry point.
 
@@ -133,9 +131,8 @@ Validates and canonicalizes effort estimates for modeled activities.
 
 - Every modeled activity requires exactly one estimate.
 - All estimates must share one unit and time basis.
-- The same product rule as baseline effort applies: `expected_occurrences_per_parent_output × active_effort_per_occurrence`.
-- A supplied expected product must use the same unit/time basis as effort per occurrence and must equal the computed value.
-- The returned model always contains the computed product and the canonical task identity.
+- The same product rule as baseline effort applies: `expected_occurrences_per_task_output × active_effort_per_occurrence`.
+- The returned model contains canonical operands and the canonical task identity.
 
 Raises `CardinalityError`, `UnknownReferenceError`, or `StageValidationError`.
 
@@ -150,8 +147,8 @@ This is a two-stage convenience only. It does not validate agentic synthesis, ac
 - **No input mutation.** Validators call `model_copy(update=...)`; the caller's model is left untouched.
 - **Dictionaries are parsed.** A `dict` input is passed through `model_validate`; Pydantic `ValidationError` is re-raised as `StageValidationError` naming the contract.
 - **Echoed metadata is replaced.** Classification rows are rebuilt from baseline names and indexes; task identity is reset from the operational decomposition at every later stage.
-- **Products are materialized.** Both baseline and activity estimates leave validation with a populated `expected_effort_per_parent_output`, even when the provider omitted it.
-- **Units are converged, not coerced silently.** Baseline estimates convert to the first estimate's unit; activity estimates must already share one unit and time basis.
+- **Products are derived.** Baseline and activity products are calculated at allocation and accounting boundaries.
+- **Units are converged, not coerced silently.** Both estimate types convert to the first estimate's unit.
 
 Validation never invents semantic content. It only accepts, rejects, or normalizes what a provider supplied.
 

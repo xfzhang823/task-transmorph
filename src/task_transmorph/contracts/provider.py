@@ -13,12 +13,10 @@ provider-generated accounting metrics.
 """
 
 from typing import Any
-
 from pydantic import BaseModel, ConfigDict, Field
 
 from task_transmorph.contracts.effort import (
     AbsoluteEffortInput,
-    EffortQuantity,
     NormalizedAccountingInput,
 )
 from task_transmorph.contracts.provenance import (
@@ -30,7 +28,7 @@ from task_transmorph.contracts.stages import (
     AgenticTaskSynthesis,
     HumanAgentActivityModel,
     OperationalDecomposition,
-    ParentOutputContract,
+    TaskOutputContract,
     RetainRemoveClassification,
     TaskDecomposition,
     TaskReference,
@@ -55,7 +53,7 @@ class TaskDecompositionRequest(BaseModel):
         default_factory=dict,
         description="Host-supplied context relevant to the baseline decomposition.",
     )
-    parent_output_contract: ParentOutputContract | None = Field(
+    task_output_contract: TaskOutputContract | None = Field(
         default=None, description="Optional completion boundary and scope exclusions."
     )
     baseline_effort: "EffortQuantity | None" = Field(

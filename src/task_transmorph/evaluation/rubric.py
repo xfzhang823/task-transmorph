@@ -21,18 +21,17 @@ Coverage and boundaries:
 - Identify material overlap, duplication, fragmentation, or ambiguity only when the boundary prevents meaningful independent automation assessment.
 
 Effort plausibility and transparency:
-- Treat `relative_effort_weight` as a provider-generated estimate of each subtask's share of baseline human effort; Python performs the authoritative normalization.
-- Assess whether all subtasks use one parent-output denominator and whether each rationale separates expected occurrences from active human effort per occurrence.
+- Assess whether all subtasks use one task-output denominator and whether each estimate rationale separates expected occurrences from active human effort per occurrence.
 - Check that conditional, repeated, and rework activities are represented through expected occurrences rather than an assumption that every subtask runs once.
-- Check that internal workload is represented once and that external parent-output volume, passive waiting, queueing, and unattended processing are not treated as subtask effort.
-- Assess whether the relative weights are directionally plausible for the described work and whether each `effort_rationale` makes its frequency and effort-per-occurrence assumptions transparent, including the parent output, complexity, and information-availability assumptions.
+- Check that internal workload is represented once and that external task-output volume, passive waiting, queueing, and unattended processing are not treated as subtask effort.
+- Assess whether each nested baseline estimate makes its frequency and effort-per-occurrence assumptions transparent, including the task output, complexity, and information-availability assumptions.
 - Flag language that treats normalized relative weights as minutes, hours, elapsed time, FTE, capacity, or measured absolute effort.
 - Flag unsupported precision or assumptions presented as measured facts, while accepting approximate or qualitative estimates when their basis is clear.
 - When a rationale gives frequency or occurrence assumptions and effort-per-occurrence comparisons, check that their implied ordering is consistent with the relative weights. Flag material contradictions, such as a frequently occurring and effort-intensive activity receiving a much smaller weight without an explanation.
 - Accept qualitative or approximate assumptions. Do not require absolute minutes, hours, external benchmark retrieval, citations, formal calibration scales, or numeric frequency ranges when those parameters are not material to the parent output.
 - Distinguish supplied operational facts from model-generated estimates and assumptions. Do not treat an unverified benchmark claim or citation as required evidence.
 - Treat host-supplied `task_context` as baseline facts. Flag decomposition or effort reasoning that silently assumes equipment, sensors, data, or integrations are available when the context does not establish that availability. Technical feasibility alone is not proof of existing infrastructure.
-- Require the parent output to be defined before decomposition and effort estimation: one concise `output_unit` stating what one output represents, with supplied or reasonable quantified values for material workload scale, batch size, planning horizon, or scope disclosed in `assumptions`; and one distinct `completion_boundary` stating the observable completion event or acceptance condition and material completion requirements. Honor the supplied canonical definition and do not require repetition of task descriptions, inputs, or processing steps.
+- Require the task output to be defined before decomposition and effort estimation: one concise `output_unit` stating what one output represents, with supplied or reasonable quantified values for material workload scale, batch size, planning horizon, or scope disclosed in nested estimate `assumptions`; and one distinct `completion_boundary` stating the observable completion event or acceptance condition and material completion requirements. Honor the supplied canonical definition and do not require repetition of task descriptions, inputs, or processing steps.
 
 Severity and decision boundary:
 - Suggestions cover wording, specificity, presentation, and other optional improvements; they do not prevent acceptance.

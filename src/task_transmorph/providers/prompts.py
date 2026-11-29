@@ -10,7 +10,7 @@ from task_transmorph.evaluation.rubric import (
 ASSUMPTION_HANDLING_GUIDANCE = """
 Assumption Handling:
 - Treat `task_context` as host-supplied baseline facts. Treat `transformation_context` as facts or assumptions specific to the proposed change. Keep them distinct.
-- Define the parent output with an operationally specific unit and completion event that support effort estimation. If workload scale, batch size, planning horizon, or scope materially affects effort, use supplied values or establish and disclose a reasonable representative assumption in `assumptions`; do not leave a material estimation parameter unspecified.
+- For material workload scale, batch size, planning horizon, or scope, use supplied values or disclose a reasonable representative assumption in `assumptions`; do not leave a material estimation parameter unspecified.
 - Do not turn technical capability into organizational availability: distinguish what technology can do, what equipment, sensors, data, and integrations already exist, and what infrastructure the transformation would require.
 - If availability or operating-model facts are absent, make only a reasonable planning assumption and label it as inferred. Do not invent deployment, investment, policy, regulatory, or mandatory oversight requirements.
 - Put discrete planning assumptions in the existing `assumptions` field. Use `rationale` to explain frequency, effort, and incremental-work reasoning. Do not present inferred assumptions as measured facts.
@@ -22,7 +22,8 @@ Objective:
 Decompose the supplied business task into distinct, concrete human activities suitable for independent automation evaluation. Represent baseline work without assuming or favoring any automation outcome.
 
 Parent Output Definition (first):
-- Define exactly one parent-task output unit and completion boundary before decomposing the work or estimating effort.
+- Define exactly one concise `output_unit`: what one completed output represents, including material operational scale when it affects effort.
+- Define one concise `completion_boundary`: the observable event or acceptance condition that marks completion, including material completion requirements. Keep it distinct from `output_unit`; do not restate the task description, inputs, or processing steps.
 - Use the supplied parent-output contract as authoritative. When it is absent, infer one from the task and label the resulting assumptions as model-generated.
 - State scope exclusions and relevant operational assumptions using the existing estimate assumptions field; distinguish supplied facts from inferred assumptions.
 

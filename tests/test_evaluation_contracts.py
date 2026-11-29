@@ -211,8 +211,9 @@ def test_rubric_is_versioned_and_contains_representative_guidance():
         "adjuster's later adjudication or final decision",
         "equipment, sensors, data, or integrations",
         "Technical feasibility alone is not proof of existing infrastructure",
-        "workload scale, batch size, planning horizon, or scope",
-        "operationally specific unit and completion event",
+        "material workload parameters",
+        "one concise `output_unit`",
+        "one distinct `completion_boundary`",
     ):
         assert phrase in SEMANTIC_EVALUATION_RUBRIC
 
@@ -432,8 +433,10 @@ def test_operational_prompt_defines_parent_output_and_effort_boundaries():
         OPERATIONAL_DECOMPOSITION_PROMPT.index("Decomposition Rules")
     )
     for phrase in (
-        "Define exactly one parent-task output unit",
-        "completion boundary before decomposing",
+        "Define exactly one concise `output_unit`",
+        "what one completed output represents",
+        "observable event or acceptance condition",
+        "do not restate the task description",
         "one bounded task output",
         "different native work units",
         "Include internal workload once",

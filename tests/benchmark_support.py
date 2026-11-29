@@ -86,7 +86,6 @@ def check_hard_validity(
         validate_stage_chain(
             task.operational_decomposition,
             result.retain_remove_classification,
-            result.added_work_classification,
         )
     except Exception as exc:
         errors.append(f"stage validation failed: {exc}")
@@ -112,6 +111,7 @@ def check_hard_validity(
 def review_task_semantics(
     case: BenchmarkCase, task: TaskDecomposition
 ) -> dict[str, Any]:
+    contract = task.operational_decomposition.parent_output_contract
     subtasks = task.operational_decomposition.operational_subtasks
     descriptions = " ".join(
         f"{item.subtask_name} {item.description or ''}" for item in subtasks
@@ -138,6 +138,8 @@ def review_task_semantics(
         "missing_expected_work_terms": missing,
         "duplicate_task_names": duplicate_names,
         "weight_total": sum(weights, Decimal("0")) if weights else None,
+        "output_unit": contract.output_unit,
+        "completion_boundary": contract.completion_boundary,
         "review_required": bool(missing or duplicate_names),
     }
 
@@ -164,7 +166,13 @@ def review_transformation_semantics(
         "removed_count": sum(
             item.classification.value == "remove" for item in classifications
         ),
-        "added_work_count": len(result.added_work_classification.added_work_rows),
+        "added_work_count": len(
+            result.human_agent_activity_modeling.activities
+            if result.human_agent_activity_modeling
+            else ()
+        ),
+        "output_unit": task.operational_decomposition.parent_output_contract.output_unit,
+        "completion_boundary": task.operational_decomposition.parent_output_contract.completion_boundary,
         "missing_retain_signals": missing_retain_signals,
         "net_substitution": net_substitution,
         "net_substitution_in_broad_expected_range": expected_range.min
@@ -183,6 +191,7 @@ def render_review_artifact(
         for item in result.task_decomposition.baseline_effort_allocations
     }
     operational = result.task_decomposition.operational_decomposition
+    contract = operational.parent_output_contract
     classifications = {
         item.subtask_id: item
         for item in result.retain_remove_classification.classified_subtasks
@@ -192,6 +201,11 @@ def render_review_artifact(
         "",
         f"Process: {case.process_description}",
         f"Transformation: {next(iter(case.transformation_context.values()))}",
+        "",
+        "## PARENT OUTPUT CONTRACT",
+        "",
+        f"Output unit: {contract.output_unit}",
+        f"Completion boundary: {contract.completion_boundary}",
         "",
         "## TASK DECOMPOSITION",
         "",
@@ -229,10 +243,27 @@ def render_review_artifact(
             "| --- | --- | ---: |",
         ]
     )
-    for item in result.added_work_classification.added_work_rows:
-        amount = "estimated" if item.estimate is not None else ""
+    activities = (
+        result.human_agent_activity_modeling.activities
+        if result.human_agent_activity_modeling
+        else ()
+    )
+    estimates = {
+        item.activity_id: item
+        for item in (
+            result.activity_effort_estimation.activity_effort_estimates
+            if result.activity_effort_estimation
+            else ()
+        )
+    }
+    for item in activities:
+        amount = (
+            estimates[item.activity_id].expected_effort_per_parent_output.value
+            if item.activity_id in estimates
+            else ""
+        )
         lines.append(
-            f"| {item.category.value} | {item.description or item.workload_name} | {amount} |"
+            f"| {item.category.value} | {item.description} | {amount} |"
         )
     accounting = result.accounting
     lines.extend(

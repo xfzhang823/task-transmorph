@@ -200,19 +200,6 @@
         ],
         "provenance_refs": []
       },
-      "parent_output_contract": {
-        "output_unit": "One newly reported personal auto collision claim triaged for adjuster handling",
-        "completion_boundary": "The available intake and records have been reviewed, preliminary completeness and potential coverage concerns have been identified, handling has been directed to the routine or appropriate specialist claims team, and the triage findings have been handed off.",
-        "scope_exclusions": [
-          "Contacting the policyholder, other driver, witnesses, or police to obtain missing information",
-          "Obtaining or evaluating a repair estimate beyond noting whether information is missing",
-          "Conducting a full fraud investigation",
-          "Making final coverage or liability decisions",
-          "Adjuster investigation, approval, settlement, or payment"
-        ],
-        "source": "provider_inferred",
-        "provenance_refs": []
-      },
       "baseline_effort_estimation": {
         "task": {
           "task_id": null,

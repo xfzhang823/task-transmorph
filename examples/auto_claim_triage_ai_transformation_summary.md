@@ -5,6 +5,8 @@
 **Model:** OpenAI GPT-6 Luna  
 **Status:** Transformation completed successfully  
 **Unit of analysis:** One newly reported auto collision claim, prepared and routed to an adjuster.
+**Output unit:** One newly reported auto collision claim triaged and prepared for adjuster handling.
+**Completion boundary:** Available intake and records are reviewed, preliminary completeness and coverage concerns are identified, handling is directed to the appropriate claims team, and triage findings are handed off. Final coverage and liability decisions are excluded.
 
 ## 1. Executive Summary
 

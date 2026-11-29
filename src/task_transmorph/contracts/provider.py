@@ -84,6 +84,10 @@ class TransformationDecompositionRequest(BaseModel):
     task_decomposition: TaskDecomposition = Field(
         description="Frozen baseline to transform; it is not regenerated."
     )
+    task_context: dict[str, str] = Field(
+        default_factory=dict,
+        description="Host-supplied baseline facts preserved from task decomposition.",
+    )
     transformation_context: dict[str, str] = Field(
         default_factory=dict,
         description="Description of the requested transformation and its constraints.",
@@ -104,13 +108,17 @@ class TransformationProposalRequest(BaseModel):
 
     This request is used by exploratory estimation flows that construct their
     normalized accounting input after classification. It still carries the
-    existing frozen task decomposition and transformation context.
+    existing frozen task decomposition, baseline facts, and transformation context.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     task_decomposition: TaskDecomposition = Field(
         description="Frozen baseline used for provider-assisted estimation."
+    )
+    task_context: dict[str, str] = Field(
+        default_factory=dict,
+        description="Host-supplied baseline facts preserved from task decomposition.",
     )
     transformation_context: dict[str, str] = Field(
         default_factory=dict,

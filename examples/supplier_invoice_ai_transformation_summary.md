@@ -4,6 +4,7 @@
 **Status:** Transformation complete  
 **Parent task:** Review and approve a supplier invoice  
 **Output unit:** One supplier invoice review, completed through approval under company policy.
+**Completion boundary:** The invoice is checked for authenticity, duplication, purchase-order and receipt agreement, and calculation accuracy; issues are resolved; and an eligible invoice is approved under company policy. Payment scheduling, settlement, and reconciliation are excluded.
 
 ## 1. Executive Summary
 

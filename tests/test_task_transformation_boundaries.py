@@ -105,6 +105,8 @@ def task_request():
 def transform_request(baseline):
     return TransformationDecompositionRequest(
         task_decomposition=baseline,
+        task_context={"existing_equipment": "barcode scanners are deployed"},
+        transformation_context={"requested_change": "add agent-assisted triage"},
         accounting_input=AbsoluteEffortInput(
             baseline_human_effort=amount(100),
             retained_human_work=amount(60),

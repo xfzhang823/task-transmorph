@@ -70,7 +70,7 @@ Baseline decomposition:
 - `OperationalSubtask` / `OperationalDecomposition` — observable human work; `sequence_index`, `depends_on`, and effort rationale.
 - `BaselineSubtaskEffortEstimate` / `BaselineEffortEstimation` — bottom-up estimates per parent output. Expected effort is defined as `expected_occurrences_per_parent_output × active_effort_per_occurrence`; the application computes and checks that product.
 - `BaselineEffortAllocation` — one subtask's frozen share; must carry `effort` or `weight_ratio`, and records `allocation_source` (`estimated` / `host`).
-- `TaskDecomposition` — the reusable baseline: decomposition plus estimates, allocations, provenance. Re-validates that allocations uniquely and completely cover the subtasks when any are present.
+- `TaskDecomposition` — the reusable baseline: the operational decomposition owns the canonical parent-output contract; estimates, allocations, and provenance are derived projections. Re-validates that allocations uniquely and completely cover the subtasks when any are present.
 
 Transformation stages:
 
@@ -91,8 +91,8 @@ The `semantic_evaluation` field on `TransformationDecompositionResult` is typed 
 Host requests:
 
 - `TaskDecompositionRequest` — task, optional context, optional parent-output contract, optional measured `baseline_effort`. No transformation intent.
-- `TransformationDecompositionRequest` — a frozen `TaskDecomposition` plus explicit `accounting_input` (`AbsoluteEffortInput` or `NormalizedAccountingInput`).
-- `TransformationProposalRequest` — the same frozen baseline without accounting input; used by exploratory normalized estimation, which constructs accounting after classification.
+- `TransformationDecompositionRequest` — a frozen `TaskDecomposition`, preserved host-supplied `task_context`, transformation-specific context, and explicit `accounting_input` (`AbsoluteEffortInput` or `NormalizedAccountingInput`).
+- `TransformationProposalRequest` — the same frozen baseline and separate contexts without accounting input; used by exploratory normalized estimation, which constructs accounting after classification.
 
 Stage requests nest progressively, so a stage cannot be invoked without the outputs it consumes:
 

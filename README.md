@@ -144,7 +144,7 @@ The deterministic contracts, allocation utility, and accounting functions do not
 The four public application entry points map to the canonical flow:
 
 - `decompose_task(request, provider, *, evaluator=None, model=None, max_output_tokens=None)` creates a reusable `TaskDecomposition`. It validates provider-generated operational subtasks and complete bottom-up effort estimates, derives relative allocation weights from expected effort per parent output, and normalizes those weights to `W0 = 1.0` (or materializes compatible absolute allocations when a baseline effort is supplied).
-- `estimate_transformation(task_decomposition, provider, *, evaluator=None, transformation_context=None, model=None, max_output_tokens=None, request_id=None)` is the provider-assisted estimation workflow. It consumes the existing baseline, derives normalized RETAIN/REMOVE work from provider classifications, estimates added human support work, and returns deterministic comparative accounting with `W0 = 1.0`; it does not produce host-calibrated absolute effort quantities.
+- `estimate_transformation(task_decomposition, provider, *, evaluator=None, task_context=None, transformation_context=None, model=None, max_output_tokens=None, request_id=None)` is the provider-assisted estimation workflow. It consumes the existing baseline, preserves host-supplied baseline context separately from transformation context, derives normalized RETAIN/REMOVE work from provider classifications, estimates added human support work, and returns deterministic comparative accounting with `W0 = 1.0`; it does not produce host-calibrated absolute effort quantities.
 - `decompose_transformation(request, provider, *, evaluator=None, model=None, max_output_tokens=None)` is the strict transformation operation. Its `TransformationDecompositionRequest` must contain an existing baseline and explicit `AbsoluteEffortInput` or `NormalizedAccountingInput`; it never regenerates the baseline.
 - `decompose(request, provider, *, transformation_context, accounting_input, model=None, max_output_tokens=None)` is convenience composition: it runs `decompose_task()` and then `decompose_transformation()` in one call. It is useful when the host already owns accounting inputs, but it is not the default estimation workflow.
 
@@ -162,12 +162,12 @@ TaskDecompositionRequest
 │   ├── task_name: str
 │   └── task_description: str | None
 ├── task_context: dict[str, str]
-├── parent_output_contract: ParentOutputContract | None
 └── baseline_effort: EffortQuantity | None
 
 decompose_task(...)
 └── TaskDecomposition
     ├── operational_decomposition
+    │   ├── parent_output_contract: ParentOutputContract | None
     │   └── operational_subtasks[]
     │       ├── subtask_id
     │       ├── subtask_name
@@ -177,6 +177,7 @@ decompose_task(...)
 
 estimate_transformation(...)
 ├── task_decomposition: TaskDecomposition
+├── task_context: dict[str, str]
 └── transformation_context: dict[str, str]
 
 TransformationDecompositionResult
@@ -199,6 +200,7 @@ The baseline is reusable: transformation estimation consumes the existing `TaskD
 ```text
 TransformationDecompositionRequest
 ├── task_decomposition: TaskDecomposition
+├── task_context: dict[str, str]
 ├── transformation_context: dict[str, str]
 └── accounting_input
     ├── AbsoluteEffortInput

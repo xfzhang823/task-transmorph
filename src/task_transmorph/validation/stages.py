@@ -228,6 +228,10 @@ def validate_task_decomposition_consistency(
         raise ValueError("baseline ratio tolerance cannot be negative")
 
     operational = validate_baseline_effort_estimates(value.operational_decomposition)
+    if operational.parent_output_contract is None:
+        raise StageValidationError(
+            "task decomposition requires a resolved parent-output contract"
+        )
     _require_unique(
         (subtask.subtask_id for subtask in operational.operational_subtasks),
         "operational subtask IDs",
@@ -590,6 +594,10 @@ def validate_activity_effort_estimation(
             satisfy the deterministic contract.
     """
     output = _validate_model(value, ActivityEffortEstimation)
+    if operational.parent_output_contract is None:
+        raise StageValidationError(
+            "activity effort estimation requires a resolved parent-output contract"
+        )
     output = output.model_copy(update={"task": operational.task})
     known = {item.activity_id for item in activities.activities}
     actual = [item.activity_id for item in output.activity_effort_estimates]
@@ -616,6 +624,13 @@ def validate_activity_effort_estimation(
             "activity effort estimates must use one compatible unit/time basis"
         )
     for estimate in output.activity_effort_estimates:
+        if (
+            estimate.active_effort_per_occurrence.time_basis
+            is not TimeBasis.PER_OPERATION
+        ):
+            raise StageValidationError(
+                "activity effort per parent output must use per_operation time basis"
+            )
         expected = (
             estimate.expected_occurrences_per_parent_output
             * estimate.active_effort_per_occurrence.value

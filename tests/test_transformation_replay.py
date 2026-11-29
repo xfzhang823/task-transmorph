@@ -17,7 +17,7 @@ def test_all_cached_transformations_construct_current_evaluator_requests():
     for case_key in ARTIFACTS:
         request = build_evaluation_request(case_key)
 
-        assert request.rubric_version == "1.1"
+        assert request.rubric_version == "1.2"
         assert request.task_decomposition.operational_decomposition.operational_subtasks
         assert request.accounting.w0 == 1
         assert request.accounting.w1 >= 0

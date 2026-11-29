@@ -188,7 +188,7 @@ def test_finding_codes_and_categories_are_stable_enums():
 
 
 def test_rubric_is_versioned_and_contains_representative_guidance():
-    assert SEMANTIC_EVALUATION_RUBRIC_VERSION == "1.3"
+    assert SEMANTIC_EVALUATION_RUBRIC_VERSION == "1.4"
     for phrase in (
         "Authority and scope",
         "assigned operational responsibility",
@@ -209,6 +209,8 @@ def test_rubric_is_versioned_and_contains_representative_guidance():
         "missing activity is blocking only when",
         "downstream roles, handoffs, or later decisions mentioned as context",
         "adjuster's later adjudication or final decision",
+        "equipment, sensors, data, or integrations",
+        "Technical feasibility alone is not proof of existing infrastructure",
     ):
         assert phrase in SEMANTIC_EVALUATION_RUBRIC
 
@@ -424,7 +426,12 @@ def test_rubric_covers_effort_plausibility_without_absolute_measurements():
 
 
 def test_operational_prompt_defines_parent_output_and_effort_boundaries():
+    assert OPERATIONAL_DECOMPOSITION_PROMPT.index("Parent Output Definition") < (
+        OPERATIONAL_DECOMPOSITION_PROMPT.index("Decomposition Rules")
+    )
     for phrase in (
+        "Define exactly one parent-task output unit",
+        "completion boundary before decomposing",
         "one bounded task output",
         "different native work units",
         "Include internal workload once",

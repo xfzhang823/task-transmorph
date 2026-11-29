@@ -38,13 +38,13 @@ The conceptual downstream work requirement is compatible with a representation s
 
 Assumptions about parent output basis, typical internal workload, conditional or repeated occurrences, effort per occurrence, complexity, information availability, and unknowns should be stated in `effort_rationale`. Supplied facts and model-inferred assumptions remain distinguishable through the rationale and available provenance; no additional assumption schema is required by the current contract.
 
-The result is a frozen `TaskDecomposition` containing `OperationalDecomposition`, `OperationalSubtask` rows, and `BaselineEffortAllocation` rows when supplied or allocated. Each baseline allocation is attached to a subtask by stable `subtask_id` and contains explicit absolute effort, normalized weight, or both as allowed by the contract.
+The result is a frozen `TaskDecomposition` containing `OperationalDecomposition`, `OperationalSubtask` rows, and `BaselineEffortAllocation` rows when supplied or allocated. `OperationalDecomposition.parent_output_contract` is the single canonical output denominator consumed by later transformation stages. Each baseline allocation is attached to a subtask by stable `subtask_id` and contains explicit absolute effort, normalized weight, or both as allowed by the contract.
 
 The key invariant is that transformation decomposition consumes an existing `TaskDecomposition`; it does not perform task decomposition itself. A reviewed baseline can therefore be retained and reused by a host for later transformation evaluations without regeneration in this library.
 
 ## Transformation decomposition
 
-Transformation decomposition answers “What happens to that existing work under this transformation?” Its canonical input is `TransformationDecompositionRequest`, which contains the reusable `TaskDecomposition`, `transformation_context`, and explicit `AbsoluteEffortInput` or `NormalizedAccountingInput`.
+Transformation decomposition answers “What happens to that existing work under this transformation?” Its canonical input is `TransformationDecompositionRequest`, which contains the reusable `TaskDecomposition`, preserved baseline `task_context`, transformation-specific `transformation_context`, and explicit `AbsoluteEffortInput` or `NormalizedAccountingInput`. Baseline facts and transformation assumptions remain separate; infrastructure deployment and investment remain outside this package.
 
 `decompose_transformation(request, provider)` asks a `TransformationDecompositionProvider` to classify the supplied operational subtasks as `RETAIN` or `REMOVE`, validates identity and coverage, then asks the provider to propose new added/support human work. Added work is separate from baseline rows and uses the explicit Wave 1 support basis contract.
 

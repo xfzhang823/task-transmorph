@@ -10,7 +10,6 @@ from task_transmorph.contracts.stages import (
     AgenticTaskSynthesis,
     HumanAgentActivityModel,
     OperationalDecomposition,
-    ParentOutputContract,
     RetainRemoveClassification,
     TaskDecomposition,
     TaskReference,
@@ -100,8 +99,8 @@ class TransformationSemanticEvaluationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     task: TaskReference
+    task_context: dict[str, str] = Field(default_factory=dict)
     transformation_context: dict[str, str] = Field(default_factory=dict)
-    parent_output_contract: ParentOutputContract | None = None
     task_decomposition: TaskDecomposition
     retain_remove_classification: RetainRemoveClassification
     agentic_task_synthesis: AgenticTaskSynthesis

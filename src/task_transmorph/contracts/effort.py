@@ -1,4 +1,21 @@
-"""Portable effort and ratio-basis value objects."""
+"""Portable effort and ratio-basis value objects.
+
+This module owns the numeric vocabulary shared by every other contract: what a
+unit means (``EffortUnit``), what period a quantity is measured over
+(``TimeBasis``), and what denominator a ratio is relative to (``RatioBasis``).
+
+It defines the two shapes the stages exchange -- ``EffortQuantity`` for an
+absolute amount and ``SupportWorkInput(s)`` for additional post-transformation
+human work -- plus the two canonical accounting inputs: ``AbsoluteEffortInput``
+(W0 as explicit quantities) and ``NormalizedAccountingInput`` (``W0 = 1.0``
+with baseline-relative fractions).
+
+Units, time bases, and ratio denominators are mandatory wherever an absolute
+value is possible, so incompatible quantities cannot be silently combined.
+Durations convert through ``convert_effort_quantity``; ``EFFORT`` and ``FTE``
+are not durations and raise. This module performs no accounting arithmetic:
+W0/W1, ratios, and tolerances live in ``domain/accounting.py``.
+"""
 
 from decimal import Decimal
 from enum import Enum

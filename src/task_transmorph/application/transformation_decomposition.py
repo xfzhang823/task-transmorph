@@ -349,8 +349,8 @@ def _evaluate_transformation(request, result, provider, *, evaluator=None):
     )
     evaluation_request = TransformationSemanticEvaluationRequest(
         task=request.task_decomposition.operational_decomposition.task,
+        task_context=request.task_context,
         transformation_context=request.transformation_context,
-        parent_output_contract=request.task_decomposition.parent_output_contract,
         task_decomposition=request.task_decomposition,
         retain_remove_classification=result.retain_remove_classification,
         agentic_task_synthesis=result.agentic_task_synthesis,

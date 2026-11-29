@@ -1,7 +1,7 @@
 """Versioned, provider-neutral semantic evaluation rubric."""
 
-SEMANTIC_EVALUATION_RUBRIC_VERSION = "1.3"
-TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION = "1.1"
+SEMANTIC_EVALUATION_RUBRIC_VERSION = "1.4"
+TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION = "1.2"
 
 SEMANTIC_EVALUATION_RUBRIC = """
 Evaluate whether the supplied operational decomposition adequately represents the work required by the original task, at a granularity suitable for independent automation assessment.
@@ -31,6 +31,7 @@ Effort plausibility and transparency:
 - When a rationale gives frequency or occurrence assumptions and effort-per-occurrence comparisons, check that their implied ordering is consistent with the relative weights. Flag material contradictions, such as a frequently occurring and effort-intensive activity receiving a much smaller weight without an explanation.
 - Accept qualitative or approximate assumptions. Do not require absolute minutes, hours, workload volumes, external benchmark retrieval, citations, formal calibration scales, or numeric frequency ranges.
 - Distinguish supplied operational facts from model-generated estimates and assumptions. Do not treat an unverified benchmark claim or citation as required evidence.
+- Treat host-supplied `task_context` as baseline facts. Flag decomposition or effort reasoning that silently assumes equipment, sensors, data, or integrations are available when the context does not establish that availability. Technical feasibility alone is not proof of existing infrastructure.
 
 Severity and decision boundary:
 - Suggestions cover wording, specificity, presentation, and other optional improvements; they do not prevent acceptance.
@@ -86,6 +87,15 @@ Evaluate these criteria and report the criterion in every finding:
   and stated assumptions. Accept reasonable model-generated planning assumptions
   without empirical evidence; flag contradictions, unsupported precision, or
   clearly implausible frequencies.
+- INFRASTRUCTURE_ASSUMPTIONS (medium): distinguish technical capability from
+  existing equipment, sensors, data, and integrations, and from infrastructure
+  that the proposed transformation would need to introduce. Flag unsupported
+  availability or deployment assumptions, but do not require infrastructure
+  acquisition, investment, capacity, or staffing analysis in this package.
+- OVERSIGHT_ASSUMPTIONS (medium): distinguish supplied operating-model requirements
+  from inferred routine verification, conditional intervention, and formal approval.
+  Flag mandatory oversight or approval invented without support, while accepting
+  clearly labeled, reasonable planning assumptions.
 
 Use concise, observable findings. Include affected references using the supplied
 IDs when applicable, and never invent references. Every finding must identify a

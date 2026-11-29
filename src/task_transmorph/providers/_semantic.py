@@ -36,12 +36,8 @@ def semantic_payload(
     if isinstance(request, TransformationSemanticEvaluationRequest):
         return {
             "task": request.task.model_dump(mode="json"),
+            "task_context": request.task_context,
             "transformation_context": request.transformation_context,
-            "parent_output_contract": (
-                request.parent_output_contract.model_dump(mode="json")
-                if request.parent_output_contract
-                else None
-            ),
             "task_decomposition": request.task_decomposition.model_dump(mode="json"),
             "retain_remove_classification": request.retain_remove_classification.model_dump(
                 mode="json"

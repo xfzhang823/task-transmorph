@@ -290,17 +290,6 @@
         ],
         "provenance_refs": []
       },
-      "parent_output_contract": {
-        "output_unit": "One triaged customer support ticket",
-        "completion_boundary": "The ticket's issue category and apparent seriousness and business impact have been assessed, the ticket has been routed to the selected handling team with relevant information, and the customer has been told what happens next.",
-        "scope_exclusions": [
-          "Troubleshooting or resolving the underlying software problem",
-          "The receiving team's investigation or specialist work",
-          "Subsequent approvals, remediation, or customer follow-up beyond the triage update"
-        ],
-        "source": "application_inferred",
-        "provenance_refs": []
-      },
       "baseline_effort_estimation": {
         "task": {
           "task_id": null,

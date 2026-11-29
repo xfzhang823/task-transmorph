@@ -19,6 +19,7 @@ from task_transmorph import (
     HumanAgentActivityModel,
     NormalizedAccountingInput,
     RatioBasis,
+    TimeBasis,
     validate_activity_effort_estimation,
 )
 from task_transmorph.application.activity_effort_estimation import (
@@ -85,6 +86,23 @@ def test_expected_occurrences_are_multiplied_once_per_parent_output():
 
     assert support.ai_interaction.value == Decimal(1)
     assert support.ai_verification.value == Decimal(0)
+
+
+def test_activity_effort_requires_per_operation_at_stage_validation():
+    model = activities(activity("HAA001", HumanAgentActivityCategory.AI_INTERACTION))
+    invalid = estimate("HAA001", 1, 5).model_copy(
+        update={
+            "active_effort_per_occurrence": quantity(5, time_basis=TimeBasis.PER_DAY),
+            "expected_effort_per_parent_output": quantity(
+                5, time_basis=TimeBasis.PER_DAY
+            ),
+        }
+    )
+
+    with pytest.raises(StageValidationError, match="per_operation"):
+        validate_activity_effort_estimation(
+            make_operational(), model, estimation(invalid)
+        )
 
 
 def test_repeated_activity_is_not_multiplied_by_external_volume():

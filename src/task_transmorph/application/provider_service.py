@@ -79,6 +79,7 @@ def decompose(
         return decompose_transformation(
             TransformationDecompositionRequest(
                 task_decomposition=task,
+                task_context=request.task_context,
                 transformation_context=transformation_context,
                 accounting_input=accounting_input,
                 request_id=request.request_id,

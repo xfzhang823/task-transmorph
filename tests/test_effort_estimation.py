@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 from test_staged_pipeline import TASK, make_operational
 
 from task_transmorph import (
@@ -110,7 +111,10 @@ def occurrence_based_operational(*, conflicting_weights=False):
 def test_bottom_up_estimates_calculate_total_and_derive_relative_weights():
     result = decompose_task(request(), BaselineProvider(bottom_up_operational()))
 
-    assert result.parent_output_contract.source == "provider_inferred"
+    assert (
+        result.operational_decomposition.parent_output_contract.source
+        == "provider_inferred"
+    )
     assert (
         result.baseline_effort_estimation.total_effort_per_parent_output.value
         == Decimal(2)
@@ -153,7 +157,7 @@ def test_supplied_parent_contract_is_preserved():
         request().model_copy(update={"parent_output_contract": contract}),
         BaselineProvider(bottom_up_operational()),
     )
-    assert result.parent_output_contract == contract
+    assert result.operational_decomposition.parent_output_contract == contract
 
 
 @pytest.mark.parametrize(
@@ -188,7 +192,15 @@ def test_supplied_parent_contract_cases_are_propagated_verbatim(
         BaselineProvider(bottom_up_operational()),
     )
 
-    assert result.parent_output_contract == contract
+    assert result.operational_decomposition.parent_output_contract == contract
+
+
+def test_resolved_parent_output_contract_is_frozen():
+    result = decompose_task(request(), BaselineProvider(bottom_up_operational()))
+    contract = result.operational_decomposition.parent_output_contract
+
+    with pytest.raises(ValidationError):
+        contract.output_unit = "A different output"
     assert result.operational_decomposition.parent_output_contract == contract
 
 

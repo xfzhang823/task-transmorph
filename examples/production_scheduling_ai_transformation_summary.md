@@ -4,6 +4,8 @@
 **Provider / model:** OpenAI · GPT-6 Luna  
 **Status:** Transformation completed successfully  
 **Unit of analysis:** One weekly production schedule for a packaged-food factory's packaging lines.
+**Output unit:** One weekly production schedule for a packaged-food factory's packaging lines.
+**Completion boundary:** The schedule is checked against constraints, necessary management-selected adjustments are incorporated, and the final schedule is sent to the factory floor. Production execution, procurement, monitoring, and post-release rescheduling are excluded.
 
 ## 1. Executive Summary
 
@@ -39,8 +41,6 @@ The model assigns the core weekly production-planning work to four agentic tasks
 | | **Total** | | | **167.4** | **100%** |
 
 **Baseline assumptions:** Planning records are available through routine systems; several packaging lines and products have different run and changeover requirements; a management discussion is needed for an estimated 30% of weekly schedules. Conditional work is counted at expected frequency rather than on every schedule.
-
-**Completion boundary:** The schedule is checked against constraints, any necessary management-selected adjustments are incorporated, and the final schedule is sent to the factory floor. Production execution, material procurement, monitoring, and post-release rescheduling are excluded.
 
 ## 3. AI Transformation: Agentic Responsibilities
 

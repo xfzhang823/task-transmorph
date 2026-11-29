@@ -121,7 +121,8 @@ def transformation_request():
     result = decompose_transformation(transform_request(baseline), BoundaryProvider())
     return TransformationSemanticEvaluationRequest(
         task=result.task_decomposition.operational_decomposition.task,
-        parent_output_contract=result.task_decomposition.parent_output_contract,
+        task_context={"existing_equipment": "barcode scanners are deployed"},
+        transformation_context={"requested_change": "add agent-assisted triage"},
         task_decomposition=result.task_decomposition,
         retain_remove_classification=result.retain_remove_classification,
         agentic_task_synthesis=result.agentic_task_synthesis,
@@ -232,6 +233,34 @@ def test_each_provider_selects_transformation_rubric_for_transformation_request(
     assert "cross-stage semantic consistency" in prompt
     assert "Do not recommend additional automation" in prompt
     assert "operational decomposition in the supplied input JSON" not in prompt
+
+
+@pytest.mark.parametrize("provider_name", ["openai", "deepseek", "gemini"])
+def test_transformation_evaluator_receives_baseline_and_transformation_context(
+    provider_name,
+):
+    provider, client = provider_factory(provider_name, transformation_evaluation())
+    provider.evaluate(transformation_request())
+
+    if provider_name == "openai":
+        payload = json.loads(client.responses.calls[0]["input"][1]["content"])
+    elif provider_name == "deepseek":
+        payload = json.loads(
+            client.chat.completions.calls[0]["messages"][0]["content"].split(
+                "INPUT JSON:\n", 1
+            )[1]
+        )
+    else:
+        payload = json.loads(
+            client.models.calls[0]["contents"].split("INPUT JSON:\n", 1)[1]
+        )
+
+    assert payload["task_context"] == {
+        "existing_equipment": "barcode scanners are deployed"
+    }
+    assert payload["transformation_context"] == {
+        "requested_change": "add agent-assisted triage"
+    }
 
 
 def test_openai_uses_luna_only_for_default_transformation_evaluation():

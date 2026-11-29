@@ -46,7 +46,7 @@ There are no subpackages. `contracts.py` depends only on `task_transmorph.contra
 
 **`TransformationSemanticEvaluationRequest`** — the complete frozen transformation:
 
-- `task`, `transformation_context`, `parent_output_contract`;
+- `task`, `task_context`, `transformation_context`;
 - `task_decomposition`, `retain_remove_classification`, `agentic_task_synthesis`, `human_agent_activity_modeling`, `activity_effort_estimation`, `accounting`;
 - `rubric_version`, `request_id`, `correlation_id`.
 
@@ -78,8 +78,8 @@ Enum values are lower-case snake case; pass the value (`"task_boundary"`) or the
 
 `rubric.py` owns two plain strings and their versions:
 
-- `SEMANTIC_EVALUATION_RUBRIC` — version `1.3`. Baseline scope, coverage, effort plausibility, severity and decision boundaries.
-- `TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC` — version `1.1`. Cross-stage scope, responsibility reconciliation, and the five transformation criteria.
+- `SEMANTIC_EVALUATION_RUBRIC` — version `1.4`. Baseline scope, coverage, effort plausibility, infrastructure assumptions, severity and decision boundaries.
+- `TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC` — version `1.2`. Cross-stage scope, responsibility reconciliation, infrastructure and oversight assumptions, and the transformation criteria.
 
 The transformation rubric weights the criteria as high/high/high/medium/medium for responsibility completeness, double counting, task boundary, active human effort, and occurrence assumptions respectively.
 

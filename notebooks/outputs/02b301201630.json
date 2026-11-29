@@ -325,17 +325,6 @@
         ],
         "provenance_refs": []
       },
-      "parent_output_contract": {
-        "output_unit": "One weekly production schedule for the factory's packaging lines",
-        "completion_boundary": "The schedule has been checked against the stated planning constraints, any required options have been discussed with production management and incorporated, and the final schedule has been sent to the factory floor.",
-        "scope_exclusions": [
-          "Executing production or monitoring schedule adherence",
-          "Procuring materials or carrying out other management actions agreed during constraint discussions",
-          "Changing customer orders or revising the schedule after it has been issued"
-        ],
-        "source": "provider_inferred",
-        "provenance_refs": []
-      },
       "baseline_effort_estimation": {
         "task": {
           "task_id": null,

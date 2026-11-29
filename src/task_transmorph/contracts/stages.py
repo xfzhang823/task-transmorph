@@ -1,4 +1,52 @@
-"""Provider-independent contracts for the staged decomposition pipeline."""
+"""Provider-independent contracts for the staged decomposition pipeline.
+
+A **stage** is one discrete, provider-driven step of the decomposition
+pipeline. A stage consumes the validated output of the stages before it, asks
+a provider for one kind of semantic judgement, and yields exactly one
+immutable contract model defined in this module. Untrusted provider output is
+canonicalized by deterministic validation before the next stage may consume
+it. Stage names are enumerated by ``ProviderStage`` and recorded per call as
+``ProviderProvenance.stage``.
+
+The five stages, in dependency order:
+
+**Operational decomposition** (``OperationalDecomposition``)
+    The baseline stage, run by ``decompose_task()``. It defines the parent
+    output and its completion boundary, proposes the observable human subtasks
+    in execution order, and attaches one bottom-up effort estimate per subtask
+    (expected occurrences multiplied by active effort). It describes work as it
+    exists today and makes no claim about change under a transformation.
+
+**RETAIN/REMOVE classification** (``RetainRemoveClassification``)
+    The first transformation stage. It labels every baseline subtask exactly
+    once as work that survives the transformation (``RETAIN``) or work the
+    transformation displaces (``REMOVE``). Subtask IDs are authoritative;
+    echoed names and sequence indexes are replaced from the validated baseline
+    so a provider cannot redefine baseline identity or order.
+
+**Agentic task synthesis** (``AgenticTaskSynthesis``)
+    Groups the removed subtasks into coherent AI responsibilities, recording
+    each task's required inputs, expected outputs, and source subtasks. Every
+    ``REMOVE`` subtask must belong to exactly one agentic task; a
+    transformation that removes nothing yields a synthesis with no agentic
+    tasks.
+
+**Human-agent activity modeling** (``HumanAgentActivityModel``)
+    Describes the human work the transformation introduces around the agentic
+    tasks: interaction with the AI (``AI_INTERACTION``) or verification of its
+    output (``AI_VERIFICATION``). Each activity states its trigger and expected
+    action and must reference agentic tasks that exist in the synthesis.
+
+**Activity effort estimation** (``ActivityEffortEstimation``)
+    Quantifies that added human work, one estimate per modeled activity,
+    expressed per parent output as expected occurrences multiplied by active
+    human effort per occurrence. The resulting support work is what later
+    contributes to ``W1``; it is not baseline effort.
+
+Stages propose semantic facts only. Deterministic validation, effort
+allocation, and accounting live in ``validation/``, ``domain/``, and
+``application/``; this module holds the immutable shapes the stages exchange.
+"""
 
 from decimal import Decimal
 from enum import Enum
@@ -220,15 +268,13 @@ class TaskDecomposition(BaseModel):
 
     ``baseline_effort_allocations`` contains normalized relative shares or
     compatible absolute quantities. Transformation APIs consume this baseline
-    unchanged; they do not regenerate its subtasks or allocations.
+    unchanged; they do not regenerate its subtasks or allocations. The canonical
+    parent-output contract is owned by ``operational_decomposition``.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     operational_decomposition: OperationalDecomposition
-    parent_output_contract: ParentOutputContract | None = Field(
-        default=None, description="Completion boundary and exclusions for the baseline."
-    )
     baseline_effort_estimation: BaselineEffortEstimation | None = Field(
         default=None, description="Bottom-up estimates and assumptions, when returned."
     )

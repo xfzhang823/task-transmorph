@@ -106,6 +106,7 @@ def estimate_transformation(
     *,
     evaluator=None,
     transformation_context: dict[str, str] | None = None,
+    task_context: dict[str, str] | None = None,
     model: str | None = None,
     max_output_tokens: int | None = None,
     request_id: str | None = None,
@@ -130,6 +131,8 @@ def estimate_transformation(
             accounting succeeds.
         transformation_context: Description of the requested transformation.
             Defaults to an empty context.
+        task_context: Host-supplied baseline facts to preserve during
+            transformation analysis. Defaults to an empty context.
         model: Optional model override when ``provider`` is a provider name.
             If omitted, the provider's configured default is used.
         max_output_tokens: Optional output-token cap for provider stages.
@@ -160,6 +163,7 @@ def estimate_transformation(
         )
     proposal_request = TransformationProposalRequest(
         task_decomposition=task_decomposition,
+        task_context=task_context or {},
         transformation_context=transformation_context or {},
         request_id=request_id,
     )
@@ -176,6 +180,7 @@ def estimate_transformation(
         )
         request = TransformationDecompositionRequest(
             task_decomposition=task_decomposition,
+            task_context=proposal_request.task_context,
             transformation_context=proposal_request.transformation_context,
             accounting_input=accounting_input,
             request_id=request_id,

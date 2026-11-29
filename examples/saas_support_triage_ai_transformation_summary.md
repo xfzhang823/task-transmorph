@@ -3,6 +3,8 @@
 **Model:** OpenAI GPT-6 Luna  
 **Status:** Transformation completed  
 **Unit of analysis:** One triaged customer support ticket  
+**Output unit:** One triaged customer support ticket.
+**Completion boundary:** The issue category, seriousness, and business impact are assessed; the ticket is routed with relevant information; and the customer is told what happens next. Troubleshooting, resolution, and downstream specialist work are excluded.
 **Post-AI operating model:** A support agent owns the customer response; technical escalation is outside this parent-task boundary.
 
 ## 1. Executive Summary

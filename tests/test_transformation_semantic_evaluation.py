@@ -71,6 +71,17 @@ def run(result):
     return transformed, evaluator.requests[0]
 
 
+def test_transformation_semantic_checkpoint_preserves_separate_contexts():
+    _, request = run(evaluation())
+
+    assert request.task_context == {
+        "existing_equipment": "barcode scanners are deployed"
+    }
+    assert request.transformation_context == {
+        "requested_change": "add agent-assisted triage"
+    }
+
+
 @pytest.mark.parametrize(
     ("criterion", "message"),
     [
@@ -107,8 +118,8 @@ def test_transformation_findings_are_exposed_without_mutating_accounting(
     assert transformed.semantic_evaluation.findings[0].message == message
     assert request.task == transformed.task_decomposition.operational_decomposition.task
     assert (
-        request.parent_output_contract
-        == transformed.task_decomposition.parent_output_contract
+        request.task_decomposition.operational_decomposition.parent_output_contract
+        == transformed.task_decomposition.operational_decomposition.parent_output_contract
     )
     assert request.accounting == transformed.accounting
     assert isinstance(request, TransformationSemanticEvaluationRequest)
@@ -162,3 +173,5 @@ def test_transformation_rubric_requires_grounded_cross_stage_findings():
     assert (
         "baseline operational completeness" in TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC
     )
+    assert "INFRASTRUCTURE_ASSUMPTIONS" in TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC
+    assert "OVERSIGHT_ASSUMPTIONS" in TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC

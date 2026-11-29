@@ -130,7 +130,6 @@ def decompose_task(
         allocations = _allocate_baseline(request, operational)
         return TaskDecomposition(
             operational_decomposition=operational,
-            parent_output_contract=operational.parent_output_contract,
             baseline_effort_estimation=baseline_estimation,
             baseline_effort_allocations=allocations,
             provenance_refs=operational.provenance_refs

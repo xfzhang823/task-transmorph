@@ -7,9 +7,25 @@ from task_transmorph.evaluation.rubric import (
     TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION,
 )
 
-OPERATIONAL_DECOMPOSITION_PROMPT = """
+ASSUMPTION_HANDLING_GUIDANCE = """
+Assumption Handling:
+- Treat `task_context` as host-supplied baseline facts. Treat `transformation_context` as facts or assumptions specific to the proposed change. Keep them distinct.
+- Do not turn technical capability into organizational availability: distinguish what technology can do, what equipment, sensors, data, and integrations already exist, and what infrastructure the transformation would require.
+- If availability or operating-model facts are absent, make only a reasonable planning assumption and label it as inferred. Do not invent deployment, investment, policy, regulatory, or mandatory oversight requirements.
+- Put discrete planning assumptions in the existing `assumptions` field. Use `rationale` to explain frequency, effort, and incremental-work reasoning. Do not present inferred assumptions as measured facts.
+- Infrastructure deployment, acquisition, investment, capacity, and staffing remain outside this library unless the parent task explicitly includes that work.
+""".strip()
+
+OPERATIONAL_DECOMPOSITION_PROMPT = f"""
 Objective:
 Decompose the supplied business task into distinct, concrete human activities suitable for independent automation evaluation. Represent baseline work without assuming or favoring any automation outcome.
+
+Parent Output Definition (first):
+- Define exactly one parent-task output unit and completion boundary before decomposing the work or estimating effort.
+- Use the supplied parent-output contract as authoritative. When it is absent, infer one from the task and label the resulting assumptions as model-generated.
+- State scope exclusions and relevant operational assumptions using the existing estimate assumptions field; distinguish supplied facts from inferred assumptions.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 
 Decomposition Rules:
 - Each subtask must represent meaningful human work: physical activity, system interaction, communication, investigation, analysis, evaluation, or decision-making.
@@ -97,7 +113,7 @@ Output:
 - Do not include automation readiness analysis, transformation recommendations, implementation plans, scoring, or accounting commentary.
 """.strip()
 
-OPERATIONAL_DECOMPOSITION_REPAIR_PROMPT = """
+OPERATIONAL_DECOMPOSITION_REPAIR_PROMPT = f"""
 Objective:
 Repair the supplied JSON operational decomposition using semantic validation feedback and the original task context. Make only the corrections necessary to restore consistency with the canonical decomposition and baseline effort methodology.
 
@@ -108,6 +124,8 @@ Repair Scope:
 - Change related fields only when necessary for consistency. Do not modify unrelated work, invent activities, or over-decompose.
 - Preserve existing IDs where possible. If structural changes are required, keep IDs unique, sequence contiguous and 1-based, and dependencies referencing exact IDs of earlier subtasks.
 - Follow the original operational decomposition rules without favoring automation outcomes.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 
 Activity Requirements:
 - Each subtask must describe meaningful, concrete human work: physical activity, system interaction, communication, investigation, analysis, evaluation, or decision-making.
@@ -145,7 +163,7 @@ Preserve the parent output contract and one bottom-up baseline effort estimate p
 Do not include automation analysis, recommendations, implementation plans, scoring, or accounting commentary.
 """.strip()
 
-RETAIN_REMOVE_PROMPT = """
+RETAIN_REMOVE_PROMPT = f"""
 Classify each operational subtask as RETAIN or REMOVE based on automation potential using current AI-enabled technology, including software integrations, workflow automation, and optimization tools.
 
 The supplied operational decomposition is frozen. Copy the task object exactly, and
@@ -156,6 +174,8 @@ decomposition; the application restores canonical names and sequence metadata.
 Use the supplied task reference and parent-output contract as authoritative. Classify
 only the operational work required to produce that bounded output; downstream work
 outside its completion boundary remains out of scope.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 
 Classification Rules:
 - For each subtask, identify the core operational activity and assess it independently without inventing additional responsibilities.
@@ -176,7 +196,7 @@ JSON Output Rules:
 Return only the requested JSON. No explanations, calculations, or fabricated effort data.
 """.strip()
 
-AGENTIC_TASK_SYNTHESIS_PROMPT = """
+AGENTIC_TASK_SYNTHESIS_PROMPT = f"""
 Group the frozen baseline subtasks classified REMOVE into coherent agentic tasks that describe what AI is responsible for in the transformed workflow.
 
 - Use only source subtask IDs from the supplied decomposition, and only IDs classified REMOVE.
@@ -186,6 +206,8 @@ Group the frozen baseline subtasks classified REMOVE into coherent agentic tasks
 - Preserve the required work and deliverables of every replaced subtask across the combined agentic tasks. Do not invent responsibilities unrelated to the transformation.
 - Treat downstream roles, handoffs, or later decisions as context unless the supplied baseline explicitly assigns their execution to this parent task.
 - Describe semantic responsibility and expected deliverables only. Do not describe tools, execution graphs, orchestration, staffing, time, savings, capacity, or human added work.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 - Do not estimate human interaction time, verification time, agent execution time, human-effort reduction, throughput, capacity, or financial impact.
 - Each agentic task must have a stable ID, nonempty name and description, at least one required input, and at least one expected output.
 - Return zero agentic tasks when there are no REMOVE subtasks.
@@ -193,8 +215,10 @@ Group the frozen baseline subtasks classified REMOVE into coherent agentic tasks
 Return only the requested JSON object. Do not calculate accounting or added human effort.
 """.strip()
 
-HUMAN_AGENT_ACTIVITY_MODELING_PROMPT = """
+HUMAN_AGENT_ACTIVITY_MODELING_PROMPT = f"""
 Identify the human activities required to interact with agentic tasks and verify their outputs under the intended post-AI operating model.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 
 Activity Identification:
 - Reference only supplied agentic task IDs. Do not reconstruct or regroup baseline subtasks.
@@ -253,8 +277,10 @@ Estimation Boundary:
 Return only the requested JSON object.
 """.strip()
 
-ACTIVITY_EFFORT_ESTIMATION_PROMPT = """
+ACTIVITY_EFFORT_ESTIMATION_PROMPT = f"""
 Estimate active human effort for the supplied human-agent activities under the post-AI operating model. Return estimation inputs only; Python performs arithmetic and accounting.
+
+{ASSUMPTION_HANDLING_GUIDANCE}
 
 Estimation Rules:
 - Use one parent-task output as the common denominator for all activities.

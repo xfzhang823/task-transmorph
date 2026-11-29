@@ -136,7 +136,6 @@ def build_evaluation_request(
             "domain": task_case["domain"],
             "operating_model": task_case["operating_model"],
         },
-        parent_output_contract=result.task_decomposition.parent_output_contract,
         task_decomposition=result.task_decomposition,
         retain_remove_classification=result.retain_remove_classification,
         agentic_task_synthesis=result.agentic_task_synthesis,
@@ -156,11 +155,6 @@ def offline_case(case_key: str) -> dict[str, Any]:
     payload = {
         "task": request.task.model_dump(mode="json"),
         "transformation_context": request.transformation_context,
-        "parent_output_contract": (
-            request.parent_output_contract.model_dump(mode="json")
-            if request.parent_output_contract
-            else None
-        ),
         "task_decomposition": request.task_decomposition.model_dump(mode="json"),
         "retain_remove_classification": request.retain_remove_classification.model_dump(
             mode="json"

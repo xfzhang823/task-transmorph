@@ -259,16 +259,6 @@
         ],
         "provenance_refs": []
       },
-      "parent_output_contract": {
-        "output_unit": "One supplier invoice review",
-        "completion_boundary": "The invoice has been checked for authenticity, duplication, agreement with the purchase order and receipt records, and calculation accuracy; identified issues have been resolved; and an eligible invoice has been approved in the AP system under company policy.",
-        "scope_exclusions": [
-          "Payment scheduling or execution",
-          "Downstream payment settlement or reconciliation"
-        ],
-        "source": "application_inferred",
-        "provenance_refs": []
-      },
       "baseline_effort_estimation": {
         "task": {
           "task_id": null,

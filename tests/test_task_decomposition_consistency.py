@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 from task_transmorph import (
     BaselineEffortAllocation,
@@ -10,6 +11,7 @@ from task_transmorph import (
     EffortUnit,
     OperationalDecomposition,
     OperationalSubtask,
+    ParentOutputContract,
     StageValidationError,
     TaskDecomposition,
     TaskReference,
@@ -70,6 +72,11 @@ def make_decomposition(*, zero=False):
     operational = OperationalDecomposition(
         task=TaskReference(task_name="Example task"),
         operational_subtasks=subtasks,
+        parent_output_contract=ParentOutputContract(
+            output_unit="One completed example task",
+            completion_boundary="The example task is complete.",
+            source="application_inferred",
+        ),
         baseline_effort_estimates=estimates,
     )
     allocations = (
@@ -123,6 +130,21 @@ def test_consistency_accepts_decimal_products_and_rounded_ratios():
     )
 
     assert validate_task_decomposition_consistency(decomposition) == decomposition
+
+
+def test_task_decomposition_rejects_removed_duplicate_parent_contract_field():
+    decomposition = make_decomposition()
+
+    with pytest.raises(ValidationError, match="parent_output_contract"):
+        TaskDecomposition.model_validate(
+            {
+                **decomposition.model_dump(),
+                "parent_output_contract": {
+                    "output_unit": "duplicate",
+                    "completion_boundary": "duplicate",
+                },
+            }
+        )
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,19 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from test_evaluation_contracts import evaluation_request, finding
+from test_task_transformation_boundaries import (
+    BoundaryProvider,
+    task_request,
+    transform_request,
+)
+
 from task_transmorph import decompose_task, decompose_transformation
+from task_transmorph.contracts.provider import (
+    ActivityEffortEstimationRequest,
+    RetainRemoveClassificationRequest,
+    TransformationProposalRequest,
+)
 from task_transmorph.errors import (
     ProviderAuthenticationError,
     ProviderExecutionError,
@@ -17,6 +29,7 @@ from task_transmorph.evaluation import (
     SemanticFindingSeverity,
     TransformationSemanticEvaluationRequest,
 )
+from task_transmorph.providers._shared import stage_payload
 from task_transmorph.providers.deepseek import (
     DeepSeekDecompositionProvider,
     DeepSeekProviderConfig,
@@ -32,12 +45,6 @@ from task_transmorph.providers.openai import (
     OpenAIProviderConfig,
 )
 from task_transmorph.tracing import TraceLogger
-from test_evaluation_contracts import evaluation_request, finding
-from test_task_transformation_boundaries import (
-    BoundaryProvider,
-    task_request,
-    transform_request,
-)
 
 
 class FakeResponses:
@@ -260,6 +267,59 @@ def test_transformation_evaluator_receives_baseline_and_transformation_context(
     }
     assert payload["transformation_context"] == {
         "requested_change": "add agent-assisted triage"
+    }
+    assert set(payload["task_decomposition"]) == {
+        "operational_decomposition",
+        "baseline_effort_allocations",
+    }
+    assert "baseline_effort_estimation" not in payload["task_decomposition"]
+
+
+def test_transformation_stage_payloads_use_semantic_allowlists():
+    evaluation_request = transformation_request()
+    stage_request = TransformationProposalRequest(
+        task_decomposition=evaluation_request.task_decomposition,
+        task_context=evaluation_request.task_context,
+        transformation_context=evaluation_request.transformation_context,
+    )
+    operational = evaluation_request.task_decomposition.operational_decomposition
+
+    classification_payload = stage_payload(
+        RetainRemoveClassificationRequest(
+            request=stage_request,
+            operational_decomposition=operational,
+        )
+    )
+    activity_payload = stage_payload(
+        ActivityEffortEstimationRequest(
+            request=stage_request,
+            operational_decomposition=operational,
+            retain_remove_classification=evaluation_request.retain_remove_classification,
+            agentic_task_synthesis=evaluation_request.agentic_task_synthesis,
+            human_agent_activity_modeling=evaluation_request.human_agent_activity_modeling,
+        )
+    )
+
+    expected_operational_fields = {
+        "task",
+        "parent_output_contract",
+        "operational_subtasks",
+    }
+    assert set(classification_payload["operational_decomposition"]) == (
+        expected_operational_fields
+    )
+    assert set(activity_payload["operational_decomposition"]) == (
+        expected_operational_fields
+    )
+    assert "baseline_effort_estimation" not in activity_payload
+    assert set(
+        activity_payload["operational_decomposition"]["operational_subtasks"][0]
+    ) == {
+        "sequence_index",
+        "subtask_id",
+        "subtask_name",
+        "description",
+        "depends_on",
     }
 
 

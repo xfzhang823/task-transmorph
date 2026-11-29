@@ -211,7 +211,8 @@ def test_rubric_is_versioned_and_contains_representative_guidance():
         "adjuster's later adjudication or final decision",
         "equipment, sensors, data, or integrations",
         "Technical feasibility alone is not proof of existing infrastructure",
-        "material workload parameters",
+        "supplied or reasonable quantified values",
+        "planning horizon",
         "one concise `output_unit`",
         "one distinct `completion_boundary`",
     ):
@@ -421,7 +422,7 @@ def test_rubric_covers_effort_plausibility_without_absolute_measurements():
     )
     assert "consistent with the relative weights" in SEMANTIC_EVALUATION_RUBRIC
     assert (
-        "Do not require absolute minutes, hours, workload volumes"
+        "Do not require absolute minutes, hours, external benchmark retrieval"
         in SEMANTIC_EVALUATION_RUBRIC
     )
     assert "normalized relative weights as minutes, hours" in SEMANTIC_EVALUATION_RUBRIC
@@ -433,8 +434,12 @@ def test_operational_prompt_defines_parent_output_and_effort_boundaries():
         OPERATIONAL_DECOMPOSITION_PROMPT.index("Decomposition Rules")
     )
     for phrase in (
-        "Define exactly one concise `output_unit`",
+        "Before decomposition or effort estimation",
+        "define exactly one concise `output_unit`",
         "what one completed output represents",
+        "quantified material workload scale",
+        "Use supplied values",
+        "disclose the assumption in `assumptions`",
         "observable event or acceptance condition",
         "do not restate the task description",
         "one bounded task output",

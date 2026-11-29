@@ -12,6 +12,7 @@ from task_transmorph.evaluation.contracts import (
     SemanticEvaluatorProvenance,
     TransformationSemanticEvaluationRequest,
 )
+from task_transmorph.providers._shared import _operational_payload
 from task_transmorph.providers.prompts import (
     SEMANTIC_EVALUATION_PROMPT,
     TRANSFORMATION_SEMANTIC_EVALUATION_PROMPT,
@@ -34,11 +35,20 @@ def semantic_payload(
     """Serialize the complete evaluator input without provider-specific fields."""
 
     if isinstance(request, TransformationSemanticEvaluationRequest):
+        task_decomposition = {
+            "operational_decomposition": _operational_payload(
+                request.task_decomposition.operational_decomposition
+            ),
+            "baseline_effort_allocations": tuple(
+                allocation.model_dump(mode="json")
+                for allocation in request.task_decomposition.baseline_effort_allocations
+            ),
+        }
         return {
             "task": request.task.model_dump(mode="json"),
             "task_context": request.task_context,
             "transformation_context": request.transformation_context,
-            "task_decomposition": request.task_decomposition.model_dump(mode="json"),
+            "task_decomposition": task_decomposition,
             "retain_remove_classification": request.retain_remove_classification.model_dump(
                 mode="json"
             ),

@@ -59,6 +59,31 @@ def stage_output_tokens(
     return values.get(stage_name, values.get(stage, fallback))
 
 
+def _operational_payload(operational) -> dict[str, Any]:
+    """Serialize only operational semantics needed by transformation stages."""
+    return {
+        "task": operational.task.model_dump(mode="json"),
+        "parent_output_contract": (
+            operational.parent_output_contract.model_dump(mode="json")
+            if operational.parent_output_contract
+            else None
+        ),
+        "operational_subtasks": [
+            {
+                field: getattr(subtask, field)
+                for field in (
+                    "sequence_index",
+                    "subtask_id",
+                    "subtask_name",
+                    "description",
+                    "depends_on",
+                )
+            }
+            for subtask in operational.operational_subtasks
+        ],
+    }
+
+
 def stage_payload(stage_request: Any) -> dict[str, Any]:
     """Serialize the shared host-neutral context for a provider stage."""
 
@@ -94,8 +119,8 @@ def stage_payload(stage_request: Any) -> dict[str, Any]:
             ActivityEffortEstimationRequest,
         ),
     ):
-        payload["operational_decomposition"] = (
-            stage_request.operational_decomposition.model_dump(mode="json")
+        payload["operational_decomposition"] = _operational_payload(
+            stage_request.operational_decomposition
         )
     if isinstance(
         stage_request,
@@ -123,13 +148,6 @@ def stage_payload(stage_request: Any) -> dict[str, Any]:
         )
         payload["human_agent_activity_modeling"] = (
             stage_request.human_agent_activity_modeling.model_dump(mode="json")
-        )
-        payload["baseline_effort_estimation"] = (
-            request.task_decomposition.baseline_effort_estimation.model_dump(
-                mode="json"
-            )
-            if request.task_decomposition.baseline_effort_estimation
-            else None
         )
     return payload
 

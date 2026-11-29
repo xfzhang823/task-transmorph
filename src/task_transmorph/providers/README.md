@@ -97,9 +97,50 @@ Using an OpenAI-compatible SDK transport does not make DeepSeek an OpenAI provid
 
 ### `prompts.py`
 
-This module contains provider-facing prompt templates for operational decomposition, operational repair, RETAIN/REMOVE classification, agentic task synthesis, human-agent activity modeling, activity-effort estimation, and semantic evaluation.
+This module owns the provider-facing semantic instructions shared by every
+built-in adapter. It holds one `.strip()`-ed template per stage plus reusable
+assumption-handling guidance, so OpenAI, Gemini, and DeepSeek send identical
+wording and differ only in transport and schema encoding. Each template is
+sent as the system message; the stage payload is serialized as JSON and parsed
+against the contract schema by the adapter.
 
-Prompts describe the semantic task and output expectations. They must not contain authoritative accounting formulas or replace the Pydantic contracts and application validation.
+Exported templates:
+
+- `OPERATIONAL_DECOMPOSITION_PROMPT` — defines the parent output unit and
+  completion boundary first, then requests human subtasks with expected
+  occurrences and active effort per occurrence; forbids automation-favoring
+  reasoning and provider-assigned relative weights.
+- `OPERATIONAL_DECOMPOSITION_REPAIR_PROMPT` — smallest-correction variant
+  driven by semantic validation findings; preserves IDs, ordering, and
+  unaffected estimates.
+- `RETAIN_REMOVE_PROMPT` — one RETAIN/REMOVE label per supplied `subtask_id`
+  against current AI-enabled capability, with a one-sentence rationale and
+  null values for non-authoritative metadata fields.
+- `AGENTIC_TASK_SYNTHESIS_PROMPT` — groups only REMOVE subtasks into coherent
+  AI responsibilities, requires every removed subtask in exactly one task, and
+  forbids execution graphs, tools, savings, and effort estimates.
+- `HUMAN_AGENT_ACTIVITY_MODELING_PROMPT` — identifies `AI_INTERACTION` and
+  `AI_VERIFICATION` activities tied to existing agentic-task IDs without
+  re-deriving baseline work.
+- `ACTIVITY_EFFORT_ESTIMATION_PROMPT` — requests expected occurrences and
+  active effort per occurrence for each modeled activity, counts shared work
+  once, excludes agent execution and waiting, and leaves arithmetic to Python.
+- `SEMANTIC_EVALUATION_PROMPT` — interpolates `SEMANTIC_EVALUATION_RUBRIC` and
+  its version so baseline evaluation is judged against one rubric authority.
+- `TRANSFORMATION_SEMANTIC_EVALUATION_PROMPT` — interpolates the transformation
+  rubric and version for a cross-stage consistency review of the frozen
+  transformation, explicitly excluding baseline redesign and W0/W1
+  recalculation.
+
+`ASSUMPTION_HANDLING_GUIDANCE` is interpolated into the stage prompts rather
+than exported. It keeps host-supplied baseline facts distinct from
+transformation assumptions, requires inferred assumptions to be labelled, and
+pushes infrastructure, staffing, investment, and capacity concerns outside the
+parent-task boundary.
+
+Prompts describe semantic work and output expectations only. They must not
+contain authoritative accounting formulas or replace the Pydantic contracts,
+deterministic validation, and allocation/accounting domains.
 
 ### `_shared.py`
 

@@ -22,6 +22,7 @@ from task_transmorph import (
     NormalizedAccountingInput,
     OperationalDecomposition,
     OperationalSubtask,
+    ProvenanceRef,
     RetainRemoveClassification,
     SupportWorkInput,
     SupportWorkInputs,
@@ -504,6 +505,82 @@ def test_recompute_transformation_preserves_provenance_across_accounting_modes()
         item.allocation_source == "estimated"
         for item in normalized.task_decomposition.baseline_effort_allocations
     )
+
+
+def test_task_decomposition_json_round_trip_preserves_canonical_nested_contracts():
+    reference = ProvenanceRef(kind="source", value="baseline-record-1")
+    decomposition = make_task_decomposition().model_copy(
+        update={"provenance_refs": (reference,)}
+    )
+
+    restored = TaskDecomposition.model_validate_json(decomposition.model_dump_json())
+
+    assert restored == decomposition
+    assert (
+        restored.operational_decomposition.task
+        == decomposition.operational_decomposition.task
+    )
+    assert (
+        restored.operational_decomposition.operational_subtasks
+        == decomposition.operational_decomposition.operational_subtasks
+    )
+    assert restored.operational_decomposition.operational_subtasks[
+        0
+    ].baseline_effort.active_effort_per_occurrence == EffortQuantity(
+        value=30, unit=UNIT, time_basis=PER_OPERATION
+    )
+    assert (
+        restored.baseline_effort_allocations
+        == decomposition.baseline_effort_allocations
+    )
+    assert restored.provenance_refs == (reference,)
+
+
+def test_transformation_result_json_round_trip_preserves_stages_provenance_and_accounting():
+    task_decomposition = make_task_decomposition().model_copy(
+        update={
+            "provenance_refs": (
+                ProvenanceRef(kind="source", value="baseline-record-1"),
+            )
+        }
+    )
+    classification = make_classification().model_copy(
+        update={
+            "provenance_refs": (
+                ProvenanceRef(kind="source", value="classification-record-1"),
+            )
+        }
+    )
+    result = recompute_transformation(
+        make_recompute_request(task_decomposition),
+        classification,
+        make_agentic(),
+        make_human_activities(),
+        make_activity_effort(),
+        accounting_mode="absolute",
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=UNIT, time_basis=PER_OPERATION
+        ),
+    )
+
+    restored = type(result).model_validate_json(result.model_dump_json())
+
+    assert restored == result
+    assert restored.task_decomposition.operational_decomposition.task == TASK
+    assert tuple(
+        item.subtask_id
+        for item in restored.retain_remove_classification.classified_subtasks
+    ) == ("sub-1", "sub-2", "sub-3")
+    assert (
+        restored.task_decomposition.baseline_effort_allocations
+        == result.task_decomposition.baseline_effort_allocations
+    )
+    assert restored.provenance_refs == result.provenance_refs
+    assert restored.accounting.model_dump(mode="json") == result.accounting.model_dump(
+        mode="json"
+    )
+    assert restored.accounting.w0 == Decimal(100)
+    assert restored.accounting.w1 == Decimal(65)
 
 
 def test_recompute_transformation_rejects_zero_bottom_up_denominator():

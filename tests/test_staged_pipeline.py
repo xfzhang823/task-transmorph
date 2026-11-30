@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 from task_transmorph import (
     AbsoluteEffortInput,
@@ -17,6 +18,7 @@ from task_transmorph import (
     HumanAgentActivity,
     HumanAgentActivityCategory,
     HumanAgentActivityModel,
+    IncompatibleEffortUnitError,
     NormalizedAccountingInput,
     OperationalDecomposition,
     OperationalSubtask,
@@ -55,7 +57,7 @@ def normalized_amount(value):
     return SupportWorkInput(value=value, basis="normalized_contribution")
 
 
-def make_operational():
+def make_operational(*, unit=UNIT, time_basis=PER_OPERATION):
     return OperationalDecomposition(
         task=TASK,
         task_output_contract=TaskOutputContract(
@@ -72,7 +74,7 @@ def make_operational():
                 baseline_effort=BaselineSubtaskEffortEstimate(
                     expected_occurrences_per_task_output=1,
                     active_effort_per_occurrence=EffortQuantity(
-                        value=30, unit=UNIT, time_basis=PER_OPERATION
+                        value=30, unit=unit, time_basis=time_basis
                     ),
                     rationale="Usually occurs once.",
                 ),
@@ -85,7 +87,7 @@ def make_operational():
                 baseline_effort=BaselineSubtaskEffortEstimate(
                     expected_occurrences_per_task_output=1,
                     active_effort_per_occurrence=EffortQuantity(
-                        value=40, unit=UNIT, time_basis=PER_OPERATION
+                        value=40, unit=unit, time_basis=time_basis
                     ),
                     rationale="Usually occurs once.",
                 ),
@@ -99,7 +101,7 @@ def make_operational():
                 baseline_effort=BaselineSubtaskEffortEstimate(
                     expected_occurrences_per_task_output=1,
                     active_effort_per_occurrence=EffortQuantity(
-                        value=30, unit=UNIT, time_basis=PER_OPERATION
+                        value=30, unit=unit, time_basis=time_basis
                     ),
                     rationale="Usually occurs once.",
                 ),
@@ -192,7 +194,7 @@ def make_classification(*, with_effort=True):
     )
 
 
-def make_activity_effort(value=5):
+def make_activity_effort(value=5, *, unit=UNIT, time_basis=PER_OPERATION):
     return ActivityEffortEstimation(
         task=TASK,
         activity_effort_estimates=(
@@ -200,7 +202,7 @@ def make_activity_effort(value=5):
                 activity_id="HAA001",
                 expected_occurrences_per_task_output=1,
                 active_effort_per_occurrence=EffortQuantity(
-                    value=value, unit=UNIT, time_basis=PER_OPERATION
+                    value=value, unit=unit, time_basis=time_basis
                 ),
                 rationale="One verification per completed output.",
             ),
@@ -208,9 +210,9 @@ def make_activity_effort(value=5):
     )
 
 
-def make_task_decomposition():
+def make_task_decomposition(*, unit=UNIT, time_basis=PER_OPERATION):
     return TaskDecomposition(
-        operational_decomposition=make_operational(),
+        operational_decomposition=make_operational(unit=unit, time_basis=time_basis),
         baseline_effort_allocations=(
             BaselineEffortAllocation(subtask_id="sub-1", weight_ratio=Decimal("0.3")),
             BaselineEffortAllocation(subtask_id="sub-2", weight_ratio=Decimal("0.4")),
@@ -219,9 +221,12 @@ def make_task_decomposition():
     )
 
 
-def make_recompute_request(task_decomposition=None):
+def make_recompute_request(
+    task_decomposition=None, *, unit=UNIT, time_basis=PER_OPERATION
+):
     return TransformationProposalRequest(
-        task_decomposition=task_decomposition or make_task_decomposition(),
+        task_decomposition=task_decomposition
+        or make_task_decomposition(unit=unit, time_basis=time_basis),
     )
 
 
@@ -353,6 +358,152 @@ def test_recompute_transformation_supports_normalized_accounting():
 
     assert result.accounting.w0 == Decimal(1)
     assert result.accounting.w1 == Decimal("0.65")
+
+
+def test_recompute_transformation_is_idempotent_and_does_not_rescale_prior_output():
+    request = make_recompute_request()
+    classification = make_classification()
+    synthesis = make_agentic()
+    activities = make_human_activities()
+    estimation = make_activity_effort()
+    baseline = EffortQuantity(value=100, unit=UNIT, time_basis=PER_OPERATION)
+
+    first = recompute_transformation(
+        request,
+        classification,
+        synthesis,
+        activities,
+        estimation,
+        accounting_mode="absolute",
+        user_provided_baseline_effort=baseline,
+    )
+    repeated = recompute_transformation(
+        first.task_decomposition
+        and TransformationProposalRequest(task_decomposition=first.task_decomposition),
+        first.retain_remove_classification,
+        first.agentic_task_synthesis,
+        first.human_agent_activity_modeling,
+        first.activity_effort_estimation,
+        accounting_mode="absolute",
+        user_provided_baseline_effort=baseline,
+    )
+
+    assert repeated.accounting == first.accounting
+    assert repeated.task_decomposition.baseline_effort_allocations == (
+        first.task_decomposition.baseline_effort_allocations
+    )
+    assert all(
+        item.baseline_effort is not None
+        and item.baseline_effort.active_effort_per_occurrence.value
+        in (Decimal(30), Decimal(40))
+        for item in repeated.task_decomposition.operational_decomposition.operational_subtasks
+        if item.subtask_id != "sub-3"
+    )
+
+    rescaled = recompute_transformation(
+        request,
+        classification,
+        synthesis,
+        activities,
+        estimation,
+        accounting_mode="absolute",
+        user_provided_baseline_effort=EffortQuantity(
+            value=200, unit=UNIT, time_basis=PER_OPERATION
+        ),
+    )
+    assert rescaled.accounting.w0 == Decimal(200)
+    assert rescaled.accounting.w1 == Decimal("125.0")
+    assert rescaled.task_decomposition.baseline_effort_allocations[
+        0
+    ].effort.value == Decimal(60)
+
+
+def test_recompute_transformation_converts_compatible_units_and_preserves_time_basis():
+    result = recompute_transformation(
+        make_recompute_request(unit=EffortUnit.MINUTES),
+        make_classification(),
+        make_agentic(),
+        make_human_activities(),
+        make_activity_effort(value=60, unit=EffortUnit.MINUTES),
+        accounting_mode="absolute",
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=EffortUnit.HOURS, time_basis=PER_OPERATION
+        ),
+    )
+
+    assert result.accounting.added_human_work.value == Decimal(1)
+    assert result.accounting.added_human_work.unit is EffortUnit.HOURS
+    assert result.accounting.added_human_work.time_basis is PER_OPERATION
+    assert abs(result.accounting.w1 - Decimal(61)) < Decimal("1e-24")
+
+
+def test_recompute_transformation_rejects_incompatible_time_basis():
+    with pytest.raises(IncompatibleEffortUnitError, match="share a time basis"):
+        recompute_transformation(
+            make_recompute_request(),
+            make_classification(),
+            make_agentic(),
+            make_human_activities(),
+            make_activity_effort(),
+            accounting_mode="absolute",
+            user_provided_baseline_effort=EffortQuantity(
+                value=100, unit=UNIT, time_basis=TimeBasis.PER_DAY
+            ),
+        )
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_recompute_transformation_rejects_invalid_user_provided_baseline(value):
+    if value < 0:
+        with pytest.raises(ValidationError, match="cannot be negative"):
+            EffortQuantity(value=value, unit=UNIT, time_basis=PER_OPERATION)
+        return
+
+    with pytest.raises(Exception, match="baseline W0 must be positive"):
+        recompute_transformation(
+            make_recompute_request(),
+            make_classification(),
+            make_agentic(),
+            make_human_activities(),
+            make_activity_effort(),
+            accounting_mode="absolute",
+            user_provided_baseline_effort=EffortQuantity(
+                value=value, unit=UNIT, time_basis=PER_OPERATION
+            ),
+        )
+
+
+def test_recompute_transformation_preserves_provenance_across_accounting_modes():
+    absolute = recompute_transformation(
+        make_recompute_request(),
+        make_classification(),
+        make_agentic(),
+        make_human_activities(),
+        make_activity_effort(),
+        accounting_mode="absolute",
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=UNIT, time_basis=PER_OPERATION
+        ),
+    )
+    normalized = recompute_transformation(
+        make_recompute_request(),
+        make_classification(with_effort=False),
+        make_agentic(),
+        make_human_activities(),
+        make_activity_effort(),
+        accounting_mode="normalized",
+    )
+
+    assert absolute.baseline_calibration_source == "supplied"
+    assert normalized.baseline_calibration_source == "baseline_bottom_up"
+    assert all(
+        item.allocation_source == "estimated"
+        for item in absolute.task_decomposition.baseline_effort_allocations
+    )
+    assert all(
+        item.allocation_source == "estimated"
+        for item in normalized.task_decomposition.baseline_effort_allocations
+    )
 
 
 def test_recompute_transformation_rejects_zero_bottom_up_denominator():

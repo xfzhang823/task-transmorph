@@ -232,3 +232,81 @@ This follow-up reviews the remaining `calibrat*` identifiers by responsibility. 
 5. Add no new abstraction or compute path; update only internal call sites, docstrings, error text, and focused tests for the renamed internal symbols.
 
 This is a terminology-only follow-up. No formula, invariant, accounting mode, allocation rule, or persisted payload requires modification.
+
+## Phase 1E functional verification update
+
+This update verifies the implemented Phase 1E behavior against the repository's current contracts and implementation. References below identify the relevant ownership boundaries; no implementation file was changed for this verification pass.
+
+### Requirement classification
+
+| Requirement | Classification | Evidence and remaining gap |
+| --- | --- | --- |
+| Trace estimated and user-provided baseline effort through resolution, allocation, partitioning, support-work resolution, and accounting. | Verified | Bottom-up products originate from `OperationalSubtask.baseline_effort` in `task_decomposition.py:307`, while `recompute_transformation()` accepts `user_provided_baseline_effort` in `transformation_decomposition.py:374`. Absolute allocation, baseline selection, resolved RETAIN/REMOVE partitioning, support resolution, and the accounting handoff are connected through `transformation_decomposition.py:604`, `:685`, `:716`, and `activity_effort_estimation.py:28`. The focused and full suites pass. |
+| Authoritative inputs, proportional allocation, effort conservation, and preservation of original bottom-up estimates. | Verified | Explicit absolute input is authoritative for the resolved W0; bottom-up effort products remain the allocation weights. `allocate_effort()` applies proportional weights and reconciles the total, while accounting owns W0/W1 and partition formulas. Existing staged, decomposition-consistency, mathematical-validation, and accounting tests pass. |
+| Repeated recomputation, idempotency, and absence of cumulative scaling. | Implemented but unverified | Each recomputation starts from the existing bottom-up estimate operands and constructs fresh allocation/accounting values, so no prior resolved allocation is fed back into the next computation. There is no dedicated regression that invokes the public recomputation twice and compares both results. |
+| Unit compatibility and time-basis enforcement. | Implemented but unverified | Bottom-up products and support-work products convert compatible units and reject mismatched time bases before accounting; absolute accounting also validates the final baseline, retained, removed, and support quantities. Coverage exists at the component boundaries, but no end-to-end recomputation matrix covers compatible conversion plus incompatible time basis. |
+| Input precedence between explicit and estimated effort. | Verified | Absolute recomputation requires and uses `user_provided_baseline_effort`; the normal transformation path selects supplied absolute accounting input before falling back to bottom-up products. Normalized recomputation remains bottom-up/ratio based and rejects the absolute-only keyword. Existing mode and accounting tests cover these contracts. |
+| Invalid and zero-effort handling. | Implemented but unverified | Validators and allocation/accounting guards reject negative, zero-total, incompatible, and invalid inputs at their respective boundaries. Existing tests cover zero bottom-up totals and accounting validation, but a direct public recomputation matrix for zero and negative user-provided effort is missing. |
+| Effects on retained work, removed work, support work, normalized ratios, W0, and W1. | Verified | Classification-derived RETAIN and REMOVE effort forms the W0 partition; support work is resolved independently and W1 is computed by the accounting domain as retained plus resolved support. Existing staged-pipeline, activity-effort, mathematical-validation, and accounting tests cover absolute and normalized paths, including support-work edits and partition conservation. |
+| Separation of effort provenance from calibration and accounting mode. | Implemented but unverified | The current values are named by domain meaning (`estimated_`, `user_provided_`, `baseline_effort`, and allocation/resolution locals); provenance is carried separately in source metadata, and normalized mode does not require an absolute baseline quantity. A dedicated provenance-by-mode assertion is not present. |
+| Absence of duplicated baseline resolution or allocation logic. | Verified | `_select_baseline_effort()` selects the canonical baseline, `_allocate_absolute_baseline_efforts()` materializes proportional absolute subtask values, `_apply_resolved_partition()` forms the partition, and `domain/accounting.py:107` and `:166` alone compute normalized and absolute accounting. Repeated product summation is an implementation detail of separate selection/allocation boundaries, not a second accounting formula or compute path. |
+| Provider-free execution. | Verified | The provider-free staged path and provider-parity regression execute without credentials; the full suite passed with the three live semantic benchmark tests skipped. No provider is required for baseline allocation, support resolution, or accounting. |
+| Regression coverage for the functional requirements. | Partial | Current focused coverage is strong for allocation, products, partitions, support work, accounting, validation, and provider isolation. Missing or thin evidence remains for repeated public recomputation, explicit idempotency, end-to-end unit conversion/time-basis rejection, direct zero/negative user baseline inputs, and provenance/mode separation. |
+
+### Functional findings
+
+The authoritative flow is coherent. Estimated effort is the product of expected occurrences and active effort per occurrence, then becomes the bottom-up allocation weight. A supplied absolute baseline changes the parent magnitude, not the weight operands. The allocation utility preserves the parent total, and the resolved classification partition is passed to the accounting domain without adding support work to gross removed work. Consequently, changing W0 scales absolute baseline and support quantities while leaving bottom-up estimates and normalized proportions unchanged.
+
+The current implementation does not accumulate scaling across calls. The remaining concern is evidentiary rather than functional: the test suite does not explicitly compare two consecutive calls with the same or different supplied baselines. Similarly, unit and time-basis checks are implemented in the conversion and accounting boundaries but are not yet demonstrated by a single public recomputation test covering both successful conversion and rejection.
+
+There is no unnecessary coupling between provenance and accounting mode in the computation. `baseline_calibration_source` remains only as a serialized compatibility field on the result; the selected quantity is handled internally as `baseline_effort`, and normalized accounting uses ratios rather than requiring an absolute user baseline. Renaming that serialized field would be a persisted-contract change and is not justified by this verification.
+
+### Verification results
+
+- Focused credential-free regression: `79 passed` across staged pipeline, task synthesis, effort estimation, activity effort estimation, mathematical validation, accounting, decomposition consistency, and invariant registry tests.
+- Full credential-free regression: `216 passed, 3 skipped`; the skipped tests are the opt-in live semantic benchmark tests.
+- Targeted Ruff check for the three affected application modules: passed.
+- Targeted Ruff format check for the three affected application modules: passed.
+- `git diff --check`: passed.
+
+### Phase 1E conclusion
+
+The existing functionality satisfies the accounting and provenance semantics, and no targeted implementation change is required. Remaining Phase 1E work is regression tests only: add public repeated-recomputation/idempotency coverage, a unit-conversion and time-basis matrix, direct invalid/zero user-baseline cases, and provenance-by-mode assertions. The serialized schemas, formulas, validators, invariants, and computation paths should remain unchanged.
+
+## Phase 1E regression coverage completion
+
+The previously identified evidence gaps are now covered in `tests/test_staged_pipeline.py` using the existing public recomputation API, fixtures, validators, and accounting contracts. No production code, serialized contract, formula, invariant, or computation path was changed.
+
+### Added coverage
+
+- Recomputing the same result from its returned task decomposition is idempotent, including accounting and regenerated baseline allocations.
+- Recomputing from the original bottom-up estimates with a different supplied W0 scales absolute allocations and accounting once, without cumulative scaling.
+- Compatible minutes-to-hours conversion is exercised through the public recomputation path, including the resulting absolute support unit and time basis.
+- A mismatched baseline time basis is rejected at the existing effort compatibility boundary.
+- Zero supplied baseline effort is rejected by canonical accounting, and negative supplied effort is rejected by the existing `EffortQuantity` validator.
+- Absolute and normalized recomputation preserve their distinct `baseline_calibration_source` provenance values and retain `allocation_source="estimated"` on regenerated allocations.
+
+### Final requirement classification
+
+| Requirement | Final classification | Evidence |
+| --- | --- | --- |
+| Repeated recomputation, idempotency, and absence of cumulative scaling. | Verified | Public recomputation is invoked repeatedly and with a changed W0; the test compares accounting, allocations, and scaling results. |
+| Unit compatibility and time-basis matrix. | Verified | The public path covers compatible duration conversion and rejects a mismatched time basis. Existing lower-level validation remains covered separately. |
+| Invalid and zero user-provided baseline effort. | Verified | Public zero-W0 recomputation and negative `EffortQuantity` construction use the existing validation/accounting error boundaries. |
+| Provenance across accounting modes. | Verified | Absolute and normalized recomputation assert the serialized provenance source and estimated allocation provenance independently of accounting mode. |
+| End-to-end estimated/user-provided flow, authoritative inputs, allocation, conservation, partitioning, support resolution, and W0/W1 accounting. | Verified | Prior Phase 1E tests plus the new public recomputation coverage pass together. |
+| Provider-free execution and regression coverage. | Verified | The focused suite and full credential-free suite pass; live semantic benchmark tests remain skipped by design. |
+
+### Final verification results
+
+- Focused Phase 1E regression set: `37 passed`.
+- Full credential-free test suite: `222 passed, 3 skipped`; skipped tests are the opt-in live semantic benchmark tests.
+- Changed test file Ruff check: passed.
+- Changed test file Ruff format check: passed.
+- `git diff --check`: passed.
+- Repository-wide Ruff and format checks still report pre-existing findings in unrelated files; they were not modified for this task.
+- `compileall -q src` was attempted but could not overwrite existing permission-restricted `src/**/__pycache__` files; no source files were changed.
+
+### Final Phase 1E conclusion
+
+Phase 1E requires no targeted functional changes. The identified gaps are closed with regression tests only. Existing schemas, accounting semantics, validators, invariants, provenance fields, and computation paths remain unchanged.

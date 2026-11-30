@@ -69,43 +69,26 @@ See [`docs/reference/ACCOUNTING_MODEL.md`](docs/reference/ACCOUNTING_MODEL.md) f
 
 ## Invariant-driven development
 
-`docs/invariants/registry.yaml` is the canonical machine-readable invariant
-index. Before changing decomposition, estimation, validation, or accounting
-behavior:
+`docs/invariants/registry.yaml` is the canonical machine-readable invariant index. Before changing decomposition, estimation, validation, or accounting behavior:
 
 1. Identify the affected invariant IDs in the registry.
 2. Review each definition, owner, enforcement mechanism, and referenced test.
-3. Check the relevant evidence in [`docs/invariants/AUDIT.md`](docs/invariants/AUDIT.md)
-   and [`docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md`](docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md).
-4. Preserve established contracts unless an intentional change is explicitly
-   authorized.
+3. Check the relevant evidence in [`docs/invariants/AUDIT.md`](docs/invariants/AUDIT.md) and [`docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md`](docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md).
+4. Preserve established contracts unless an intentional change is explicitly authorized.
 
 After changing relevant behavior:
 
-1. Run focused regression tests for the affected invariants, then broader tests
-   as appropriate.
-2. Keep implementation, tests, registry metadata, and audit evidence
-   consistent. Update registry metadata when ownership, enforcement, or a
-   contract definition changes; update audit evidence when behavioral coverage
-   changes.
+1. Run focused regression tests for the affected invariants, then broader tests as appropriate.
+2. Keep implementation, tests, registry metadata, and audit evidence consistent. Update registry metadata when ownership, enforcement, or a contract definition changes; update audit evidence when behavioral coverage changes.
 3. Report the affected invariant IDs and verification results.
 
-`verified` invariants are established by implementation and focused evidence;
-`partial` invariants are not fully machine-enforced; `proposed` invariants are
-non-authoritative. Do not promote proposed invariants into mandatory behavior,
-silently weaken an invariant, or change production formulas merely to satisfy a
-failing test. The registry is descriptive and is not loaded at runtime.
+`verified` invariants are established by implementation and focused evidence; `partial` invariants are not fully machine-enforced; `proposed` invariants are non-authoritative. Do not promote proposed invariants into mandatory behavior, silently weaken an invariant, or change production formulas merely to satisfy a failing test. The registry is descriptive and is not loaded at runtime.
 
-The behavioral coverage audit identifies `CMP-001` (baseline effort product),
-`CMP-005` (W0 baseline partition), and `CMP-010` (bottom-up allocation
-precedence) as important computational contracts with dedicated regression
-coverage. `CMP-009` and `SEM-001` remain `partial`, not fully machine-enforced
-gates.
+The behavioral coverage audit identifies `CMP-001` (baseline effort product), `CMP-005` (W0 baseline partition), and `CMP-010` (bottom-up allocation precedence) as important computational contracts with dedicated regression coverage. `CMP-009` and `SEM-001` remain `partial`, not fully machine-enforced gates.
 
 ## Verification
 
-When the repository virtual environment is available, use the project
-environment explicitly:
+When the repository virtual environment is available, use the project environment explicitly:
 
 ```bash
 .venv/bin/python -m pytest
@@ -121,8 +104,4 @@ Run the invariant metadata check when registry files change:
 .venv/bin/python -m pytest tests/test_invariant_registry.py
 ```
 
-The pytest, Ruff, or compileall commands may be unavailable in a partial local
-environment, and unrelated pre-existing findings may remain. Report those
-conditions rather than changing dependencies or unrelated files to make the
-checks pass. Keep tests credential-free; live semantic benchmarks are opt-in
-and must not be run as part of ordinary verification.
+The pytest, Ruff, or compileall commands may be unavailable in a partial local environment, and unrelated pre-existing findings may remain. Report those conditions rather than changing dependencies or unrelated files to make the checks pass. Keep tests credential-free; live semantic benchmarks are opt-in and must not be run as part of ordinary verification.

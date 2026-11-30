@@ -39,10 +39,15 @@ from task_transmorph.application.activity_effort_estimation import (
 )
 from task_transmorph.application.provider_factory import resolve_provider
 from task_transmorph.application.staged_pipeline import _run_staged_pipeline
+from task_transmorph.application.task_decomposition import (
+    _allocate_baseline_from_operational,
+)
 from task_transmorph.contracts.accounting import AccountingMode
+from task_transmorph.contracts.decomposition import TransformationClassification
 from task_transmorph.contracts.effort import (
     AbsoluteEffortInput,
     EffortQuantity,
+    NormalizedAccountingInput,
     convert_effort_quantity,
 )
 from task_transmorph.contracts.provenance import ProviderStage
@@ -52,8 +57,15 @@ from task_transmorph.contracts.provider import (
     HumanAgentActivityModelingRequest,
     RetainRemoveClassificationRequest,
     TransformationDecompositionRequest,
+    TransformationProposalRequest,
 )
-from task_transmorph.contracts.stages import TransformationDecompositionResult
+from task_transmorph.contracts.stages import (
+    ActivityEffortEstimation,
+    AgenticTaskSynthesis,
+    HumanAgentActivityModel,
+    RetainRemoveClassification,
+    TransformationDecompositionResult,
+)
 from task_transmorph.errors import (
     IncompatibleEffortUnitError,
     MissingAccountingInputError,
@@ -68,9 +80,16 @@ from task_transmorph.evaluation.rubric import (
     TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION,
 )
 from task_transmorph.interfaces.provider import TransformationDecompositionProvider
-from task_transmorph.validation.stages import effort_product
 from task_transmorph.tracing import TraceLogger, current_tracer
-from task_transmorph.validation import validate_task_decomposition_consistency
+from task_transmorph.validation import (
+    validate_activity_effort_estimation,
+    validate_agentic_task_synthesis,
+    validate_human_agent_activity_model,
+    validate_operational_decomposition,
+    validate_retain_remove_classification,
+    validate_task_decomposition_consistency,
+)
+from task_transmorph.validation.stages import effort_product
 
 
 def decompose_transformation(
@@ -190,7 +209,9 @@ def _classify_transformation(request, provider, provider_name):
         ),
     )
     classification = validate_classification_response(baseline, classification_response)
-    classification = _apply_baseline_allocation(classification, request)
+    classification = _apply_baseline_allocation(
+        classification, request.task_decomposition, request.accounting_input
+    )
     synthesis_response = call_stage(
         provider_name,
         ProviderStage.AGENTIC_TASK_SYNTHESIS,
@@ -269,12 +290,38 @@ def _assemble_transformation_result(
     reinterpreted. The semantic evaluation runs after accounting and is
     attached without changing any number.
     """
-    (
-        classification_response,
-        synthesis_response,
-        activity_response,
-        estimation_response,
-    ) = responses
+    result = _compute_transformation_result(
+        request,
+        classification,
+        synthesis,
+        activities,
+        estimation,
+        responses,
+        normalized_work_estimates=normalized_work_estimates,
+        estimation_assumptions=estimation_assumptions,
+    )
+    evaluation = _evaluate_transformation(
+        request,
+        result,
+        provider,
+        evaluator=evaluator,
+    )
+    return result.model_copy(update={"semantic_evaluation": evaluation})
+
+
+def _compute_transformation_result(
+    request,
+    classification,
+    synthesis,
+    activities,
+    estimation,
+    responses=(),
+    *,
+    normalized_work_estimates=(),
+    estimation_assumptions=(),
+):
+    """Compute and assemble transformation accounting without providers."""
+    responses = tuple(responses)
     baseline = request.task_decomposition.operational_decomposition
     calibration, calibration_source = _select_baseline_calibration(request)
     support_work = resolve_activity_support_work(
@@ -295,10 +342,7 @@ def _assemble_transformation_result(
     )
     provider_provenance = (
         *request.task_decomposition.provider_provenance,
-        classification_response.provenance,
-        *((synthesis_response.provenance,) if synthesis_response else ()),
-        *((activity_response.provenance,) if activity_response else ()),
-        *((estimation_response.provenance,) if estimation_response else ()),
+        *(response.provenance for response in responses),
     )
     portable_refs = tuple(
         ref for provenance in provider_provenance for ref in provenance.references
@@ -324,13 +368,109 @@ def _assemble_transformation_result(
         normalized_work_estimates=normalized_work_estimates,
         estimation_assumptions=estimation_assumptions,
     )
-    evaluation = _evaluate_transformation(
-        request,
-        result,
-        provider,
-        evaluator=evaluator,
+    return result
+
+
+def recompute_transformation(
+    request: TransformationProposalRequest,
+    retain_remove_classification: RetainRemoveClassification,
+    agentic_task_synthesis: AgenticTaskSynthesis,
+    human_agent_activity_modeling: HumanAgentActivityModel,
+    activity_effort_estimation: ActivityEffortEstimation,
+    *,
+    accounting_mode: AccountingMode,
+    baseline_effort: EffortQuantity | None = None,
+) -> TransformationDecompositionResult:
+    """Recompute an edited canonical transformation without providers.
+
+    The four stage contracts are already-edited authoritative semantic state.
+    ``accounting_mode`` selects normalized or absolute accounting; absolute
+    mode requires ``baseline_effort``. Derived accounting operands are built
+    from the canonical baseline and classification rather than supplied by the
+    caller.
+    """
+    accounting_mode = AccountingMode(accounting_mode)
+    if accounting_mode is AccountingMode.ABSOLUTE and baseline_effort is None:
+        raise MissingAccountingInputError(
+            "absolute recomputation requires a measured baseline effort"
+        )
+    if accounting_mode is AccountingMode.NORMALIZED and baseline_effort is not None:
+        raise MissingAccountingInputError(
+            "normalized recomputation does not accept measured baseline effort"
+        )
+    operational = validate_operational_decomposition(
+        request.task_decomposition.operational_decomposition
     )
-    return result.model_copy(update={"semantic_evaluation": evaluation})
+    allocations = _allocate_baseline_from_operational(
+        operational,
+        baseline_effort if accounting_mode is AccountingMode.ABSOLUTE else None,
+    )
+    task_decomposition = request.task_decomposition.model_copy(
+        update={
+            "operational_decomposition": operational,
+            "baseline_effort_allocations": allocations,
+        }
+    )
+    task_decomposition = validate_task_decomposition_consistency(task_decomposition)
+    classification = validate_retain_remove_classification(
+        operational, retain_remove_classification
+    )
+    allocation_input = (
+        AbsoluteEffortInput(
+            baseline_human_effort=baseline_effort,
+            retained_human_work=baseline_effort,
+            gross_removed_work=baseline_effort,
+        )
+        if accounting_mode is AccountingMode.ABSOLUTE
+        else NormalizedAccountingInput(
+            retained_work_ratio=0,
+            gross_removed_work_ratio=0,
+        )
+    )
+    classification = _apply_baseline_allocation(
+        classification, task_decomposition, allocation_input
+    )
+    synthesis = validate_agentic_task_synthesis(
+        operational, classification, agentic_task_synthesis
+    )
+    activities = validate_human_agent_activity_model(
+        operational, classification, synthesis, human_agent_activity_modeling
+    )
+    estimation = validate_activity_effort_estimation(
+        operational, activities, activity_effort_estimation
+    )
+    if accounting_mode is AccountingMode.ABSOLUTE:
+        accounting_input = _apply_calibrated_partition(allocation_input, classification)
+    else:
+        retained = sum(
+            item.baseline_effort_ratio
+            for item in classification.classified_subtasks
+            if item.classification is TransformationClassification.RETAIN
+        )
+        removed = sum(
+            item.baseline_effort_ratio
+            for item in classification.classified_subtasks
+            if item.classification is TransformationClassification.REMOVE
+        )
+        accounting_input = NormalizedAccountingInput(
+            retained_work_ratio=retained,
+            gross_removed_work_ratio=removed,
+        )
+    canonical_request = TransformationDecompositionRequest(
+        task_decomposition=task_decomposition,
+        task_context=request.task_context,
+        transformation_context=request.transformation_context,
+        accounting_input=accounting_input,
+        request_id=request.request_id,
+        provenance_refs=request.provenance_refs,
+    )
+    return _compute_transformation_result(
+        canonical_request,
+        classification,
+        synthesis,
+        activities,
+        estimation,
+    )
 
 
 def _evaluate_transformation(request, result, provider, *, evaluator=None):
@@ -397,7 +537,7 @@ def _validate_transformation_evaluation(evaluation):
         )
 
 
-def _apply_baseline_allocation(classification, request):
+def _apply_baseline_allocation(classification, task_decomposition, accounting_input):
     """Attach baseline effort to each classified subtask for accounting.
 
     In absolute mode the subtask carries a calibrated (or directly allocated)
@@ -406,18 +546,18 @@ def _apply_baseline_allocation(classification, request):
     usable allocation are passed through untouched.
     """
     allocations = {
-        item.subtask_id: item
-        for item in request.task_decomposition.baseline_effort_allocations
+        item.subtask_id: item for item in task_decomposition.baseline_effort_allocations
     }
     if not allocations:
         return classification
-    accounting_input = getattr(request, "accounting_input", None)
     mode = (
         AccountingMode.ABSOLUTE
         if isinstance(accounting_input, AbsoluteEffortInput)
         else AccountingMode.NORMALIZED
     )
-    calibrated = _calibrated_subtask_efforts(request, allocations)
+    calibrated = _calibrated_subtask_efforts(
+        task_decomposition, accounting_input, allocations
+    )
     updated = []
     for item in classification.classified_subtasks:
         allocation = allocations[item.subtask_id]
@@ -453,13 +593,12 @@ def _apply_baseline_allocation(classification, request):
     return classification.model_copy(update={"classified_subtasks": tuple(updated)})
 
 
-def _calibrated_subtask_efforts(request, allocations):
+def _calibrated_subtask_efforts(task_decomposition, accounting_input, allocations):
     """Scale baseline subtask proportions to the authoritative absolute W0."""
-    accounting_input = getattr(request, "accounting_input", None)
     if not isinstance(accounting_input, AbsoluteEffortInput):
         return None
     baseline = accounting_input.baseline_human_effort
-    subtasks = request.task_decomposition.operational_decomposition.operational_subtasks
+    subtasks = task_decomposition.operational_decomposition.operational_subtasks
     estimates = {
         subtask.subtask_id: subtask.baseline_effort
         for subtask in subtasks
@@ -476,11 +615,8 @@ def _calibrated_subtask_efforts(request, allocations):
             raise MissingAccountingInputError(
                 "bottom-up baseline estimates must cover every allocated subtask"
             )
-        total = sum(
-            (convert_effort_quantity(effort_product(estimate), baseline.unit).value
-             for estimate in estimates.values()),
-            0,
-        )
+        products = _bottom_up_effort_products(task_decomposition, baseline)
+        total = sum((effort.value for effort in products.values()), 0)
         total_quantity = EffortQuantity(
             value=total,
             unit=baseline.unit,
@@ -491,12 +627,7 @@ def _calibrated_subtask_efforts(request, allocations):
                 "cannot calibrate absolute baseline effort from a zero bottom-up total"
             )
         converted_total = 0
-        for subtask_id, estimate in estimates.items():
-            effort = convert_effort_quantity(effort_product(estimate), baseline.unit)
-            if effort.time_basis is not baseline.time_basis:
-                raise IncompatibleEffortUnitError(
-                    "bottom-up subtask effort and supplied calibration must share a time basis"
-                )
+        for subtask_id, effort in products.items():
             converted_total += effort.value
             ratios[subtask_id] = effort.value / total_quantity.value
         if converted_total != total_quantity.value:
@@ -519,6 +650,26 @@ def _calibrated_subtask_efforts(request, allocations):
         )
         for subtask_id, ratio in ratios.items()
     }
+
+
+def _bottom_up_effort_products(task_decomposition, target=None):
+    """Calculate canonical baseline products once, optionally converting them."""
+    estimates = {
+        subtask.subtask_id: subtask.baseline_effort
+        for subtask in task_decomposition.operational_decomposition.operational_subtasks
+        if subtask.baseline_effort is not None
+    }
+    products = {}
+    for subtask_id, estimate in estimates.items():
+        effort = effort_product(estimate)
+        if target is not None:
+            effort = convert_effort_quantity(effort, target.unit)
+            if effort.time_basis is not target.time_basis:
+                raise IncompatibleEffortUnitError(
+                    "bottom-up subtask effort and supplied calibration must share a time basis"
+                )
+        products[subtask_id] = effort
+    return products
 
 
 def _apply_calibrated_partition(accounting_input, classification):
@@ -557,15 +708,14 @@ def _select_baseline_calibration(request):
     accounting_input = request.accounting_input
     if isinstance(accounting_input, AbsoluteEffortInput):
         return accounting_input.baseline_human_effort, "supplied"
-    subtasks = request.task_decomposition.operational_decomposition.operational_subtasks
-    estimates = [subtask.baseline_effort for subtask in subtasks if subtask.baseline_effort]
-    if estimates:
-        first = effort_product(estimates[0])
-        total = sum((effort_product(estimate).value for estimate in estimates), 0)
+    products = _bottom_up_effort_products(request.task_decomposition)
+    if products:
+        first = next(iter(products.values()))
+        total = sum((effort.value for effort in products.values()), 0)
         return first.model_copy(update={"value": total}), "baseline_bottom_up"
     raise MissingAccountingInputError(
         "activity-based transformation requires supplied or bottom-up baseline effort"
     )
 
 
-__all__ = ["decompose_transformation"]
+__all__ = ["decompose_transformation", "recompute_transformation"]

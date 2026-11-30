@@ -5,6 +5,7 @@ from task_transmorph.application.provider_service import decompose
 from task_transmorph.application.task_decomposition import decompose_task
 from task_transmorph.application.transformation_decomposition import (
     decompose_transformation,
+    recompute_transformation,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "decompose_task",
     "decompose_transformation",
     "estimate_transformation",
+    "recompute_transformation",
 ]

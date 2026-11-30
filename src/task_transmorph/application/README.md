@@ -30,18 +30,18 @@ Canonical accounting — domain/accounting
 TransformationDecompositionResult
 ```
 
-The first stage establishes **what people do today and how much active effort it requires**. The second stage evaluates **how that work changes with AI**. Transformation reuses the accepted baseline rather than asking the provider to invent a new one. The library measures effort per completed parent output, not end-to-end workflow throughput.
+The first stage establishes **what people do today and how much active effort it requires**. The second stage evaluates **how that work changes with AI**. Transformation reuses the accepted baseline rather than asking the provider to invent a new one. The library measures effort per completed task output, not end-to-end workflow throughput.
 
 ## Key concepts
 
 | Term | Meaning |
 | --- | --- |
-| **Parent output** | One completed unit of the task, such as one approved and released production schedule. All baseline effort is measured relative to this output. |
-| **Operational subtask** | A constituent activity required to produce the parent output. |
-| **Expected occurrences** | Average number of times a subtask happens per parent output. It may be fractional when a step occurs only some of the time. |
+| **Task output** | One completed unit of the task, such as one approved and released production schedule. All baseline effort is measured relative to this output; the contract is `TaskOutputContract`. |
+| **Operational subtask** | A constituent activity required to produce the task output. |
+| **Expected occurrences** | Average number of times a subtask happens per task output. It may be fractional when a step occurs only some of the time. |
 | **Active effort** | Human work time spent on an activity, distinct from elapsed time or waiting. |
 | **Baseline / frozen baseline** | The validated pre-transformation subtasks, estimates, and allocations reused unchanged during transformation. |
-| **Relative weight** | A subtask's share of total baseline effort. |
+| **Relative weight** | A subtask's share of total baseline effort, persisted as `BaselineEffortAllocation.weight_ratio`. |
 | **Allocation** | The normalized, transformation-facing representation of baseline work, optionally carrying compatible absolute effort and provenance. |
 | **RETAIN / REMOVE** | Classification of baseline work as retained human work or work removed from the human baseline by transformation. |
 | **W0 / W1** | Baseline and post-transformation work measures used by canonical accounting; their precise interpretation depends on the absolute or normalized accounting input. |
@@ -49,7 +49,7 @@ The first stage establishes **what people do today and how much active effort it
 
 ## Worked example: production scheduling
 
-Suppose the parent output is **one approved and released production schedule**. Two of its operational subtasks have the following provider-estimated inputs:
+Suppose the task output is **one approved and released production schedule**. Two of its operational subtasks have the following provider-estimated inputs:
 
 | Subtask | Expected occurrences per schedule | Active effort per occurrence | Expected effort per schedule |
 | --- | ---: | ---: | ---: |
@@ -71,13 +71,13 @@ relative_weight_i = expected_effort_i / total_baseline_effort
 allocation_weight_i = relative_weight_i / Σ relative_weight
 ```
 
-Occurrences are dimensionless expected counts per parent output. Active effort, expected subtask effort, and total baseline effort are `EffortQuantity` values with explicit units and time bases; canonical baseline estimates use `per_operation`. Weights and allocation ratios are dimensionless shares, **not** durations or capacity.
+Occurrences are dimensionless expected counts per task output. Active effort, expected subtask effort, and total baseline effort are `EffortQuantity` values with explicit units and time bases; canonical baseline estimates use `per_operation`. Weights and allocation ratios are dimensionless shares, **not** durations or capacity.
 
 `validate_baseline_effort_estimates()` canonicalizes nested compatible effort operands. The application calculates products from occurrences and active effort at allocation and accounting boundaries. `_allocate_baseline()` uses `allocate_effort()` to normalize them against synthetic `W0 = 1.0`. A caller-supplied absolute baseline may also produce compatible absolute allocations.
 
 `BaselineEffortAllocation.weight_ratio` is the frozen, transformation-facing allocation projection and may also carry absolute effort.
 
-**Consistency before transformation.** `validate_task_decomposition_consistency()` checks products and totals exactly using `Decimal`, requires both estimate arrays to agree by `subtask_id`, verifies IDs and coverage, and checks relative and allocation ratios with an explicit `1e-9` tolerance for rounded representations. When total effort is zero, normalized shares are undefined, so relative weights and allocations must be absent. This validation runs before provider resolution or transformation stages, including when a host returns a previously serialized decomposition to the Transform API.
+**Consistency before transformation.** `validate_task_decomposition_consistency()` checks nested effort products and totals exactly using `Decimal`, requires a resolved `task_output_contract`, verifies unique subtask IDs and complete allocation coverage, and checks allocation ratios with an explicit `1e-9` tolerance for rounded representations. When total effort is zero, allocations must be absent. This validation runs before provider resolution or transformation stages, including when a host returns a previously serialized decomposition to the transformation path.
 
 These checks establish **mathematical consistency**, not the accuracy of provider/LLM estimates, assumptions, or rationales. Semantic evaluation separately reviews the proposed decomposition's scope and assumptions.
 
@@ -98,7 +98,7 @@ Dependency direction: `application/` → `interfaces/` (behavioral protocols) an
 
 Two kinds of modules belong here:
 
-- **Provider-driven services:** `task_decomposition.py`, `transformation_decomposition.py`, and `provider_service.py` call providers through interfaces, validate their outputs, and orchestrate stages.
+- **Provider-driven services:** `task_decomposition.py`, `transformation_decomposition.py`, `normalized_estimation.py`, and `provider_service.py` call providers through interfaces, validate their outputs, and orchestrate stages.
 - **Provider-independent accounting handoff:** internal `staged_pipeline.py` validates typed stage results and routes them to canonical accounting. It does not implement alternative accounting formulas.
 
 `_provider_stage.py` supplies shared provider-stage helpers: the `provider_id` guard, `call_stage`, and stage-validation wrappers. The canonical transformation provider follows a required sequence: classification, agentic synthesis, human-agent activity modeling, and activity-effort estimation. Built-in OpenAI, Gemini, and DeepSeek providers implement that sequence; external providers must implement the same stage protocol. Incomplete implementations and invalid output fail explicitly. Application APIs accept an optional per-call `model` without mutating provider objects.
@@ -110,8 +110,8 @@ Two kinds of modules belong here:
 1. Resolve a provider name or use the supplied provider object; require `TaskDecompositionProvider`.
 2. Call `OPERATIONAL_DECOMPOSITION` and structurally validate its output.
 3. Run `SemanticEvaluator`; when supported, use bounded targeted repair through `repair_operational_decomposition`, then revalidate and re-evaluate the complete result. Evaluator capability can be provider-default or supplied through `evaluator=`.
-4. Require complete bottom-up effort estimates for all accepted subtasks; derive relative weights in `_prepare_operational()`.
-5. Normalize the accepted baseline in `_allocate_baseline()`.
+4. Require complete nested bottom-up effort operands for every accepted subtask; `_prepare_operational()` attaches the canonical task-output contract.
+5. `_allocate_baseline()` derives the effort products, normalizes them to `W0 = 1.0`, and materializes absolute allocations when a measured baseline is supplied.
 
 Only an accepted decomposition reaches allocation. The result is a reusable `TaskDecomposition`.
 

@@ -19,9 +19,11 @@ from task_transmorph import (
     ProviderStage,
     RetainRemoveClassification,
     StageValidationError,
+    TransformationProposalRequest,
     UnknownReferenceError,
     decompose_task,
     decompose_transformation,
+    recompute_transformation,
     validate_agentic_task_synthesis,
 )
 from task_transmorph.errors import ProviderContractValidationError
@@ -174,6 +176,32 @@ def test_canonical_synthesis_precedes_activity_effort_without_changing_accountin
     assert result.accounting.w0 == Decimal(100)
     assert result.accounting.w1 == Decimal(74)
     assert result.accounting.net_substitution_ratio == Decimal("0.26")
+
+
+def test_provider_and_provider_free_paths_have_quantitative_parity():
+    provider = SynthesisProvider()
+    baseline = decompose_task(task_request(), provider)
+    request = transform_request(baseline)
+    provider_result = decompose_transformation(request, provider)
+    calls_after_provider_run = tuple(provider.calls)
+    recomputed = recompute_transformation(
+        TransformationProposalRequest(
+            task_decomposition=baseline,
+            task_context=request.task_context,
+            transformation_context=request.transformation_context,
+            request_id=request.request_id,
+        ),
+        provider_result.retain_remove_classification,
+        provider_result.agentic_task_synthesis,
+        provider_result.human_agent_activity_modeling,
+        provider_result.activity_effort_estimation,
+        accounting_mode="absolute",
+        baseline_effort=request.accounting_input.baseline_human_effort,
+    )
+
+    assert recomputed.accounting.model_dump() == provider_result.accounting.model_dump()
+    assert tuple(provider.calls) == calls_after_provider_run
+    assert recomputed.semantic_evaluation is None
 
 
 def test_all_removed_with_required_verification_produces_positive_w1():

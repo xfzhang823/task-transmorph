@@ -32,8 +32,8 @@ from task_transmorph.contracts.provider import (
 )
 from task_transmorph.contracts.stages import (
     BaselineEffortAllocation,
-    TaskOutputContract,
     TaskDecomposition,
+    TaskOutputContract,
 )
 from task_transmorph.domain.allocation import allocate_effort
 from task_transmorph.errors import (
@@ -49,6 +49,7 @@ from task_transmorph.evaluation.contracts import (
 from task_transmorph.evaluation.rubric import SEMANTIC_EVALUATION_RUBRIC_VERSION
 from task_transmorph.interfaces.provider import TaskDecompositionProvider
 from task_transmorph.tracing import TraceLogger, current_tracer
+from task_transmorph.validation.stages import effort_product
 
 
 def decompose_task(
@@ -300,10 +301,14 @@ def _allocate_baseline(request, operational):
     normalized to ``W0 = 1.0`` here, and a supplied measured baseline simply
     materializes absolute values alongside them.
     """
+    return _allocate_baseline_from_operational(operational, request.baseline_effort)
+
+
+def _allocate_baseline_from_operational(operational, baseline_effort=None):
+    """Derive allocations from the authoritative nested effort operands."""
     subtasks = operational.operational_subtasks
     raw_weights = tuple(
-        subtask.baseline_effort.expected_occurrences_per_task_output
-        * subtask.baseline_effort.active_effort_per_occurrence.value
+        effort_product(subtask.baseline_effort).value
         if subtask.baseline_effort is not None
         else None
         for subtask in subtasks
@@ -321,13 +326,13 @@ def _allocate_baseline(request, operational):
     )
     absolute = (
         allocate_effort(
-            request.baseline_effort,
+            baseline_effort,
             {
                 subtask.subtask_id: weight
                 for subtask, weight in zip(subtasks, raw_weights)
             },
         )
-        if request.baseline_effort is not None
+        if baseline_effort is not None
         else {}
     )
     return tuple(

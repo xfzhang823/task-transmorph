@@ -5,6 +5,7 @@ from task_transmorph.application import (
     decompose_task,
     decompose_transformation,
     estimate_transformation,
+    recompute_transformation,
 )
 from task_transmorph.catalog import get_provider_model_catalog
 from task_transmorph.contracts import (
@@ -32,7 +33,6 @@ from task_transmorph.contracts import (
     OperationalDecomposition,
     OperationalDecompositionRequest,
     OperationalSubtask,
-    TaskOutputContract,
     ProvenanceRef,
     ProviderProvenance,
     ProviderStage,
@@ -44,6 +44,7 @@ from task_transmorph.contracts import (
     SupportWorkInputs,
     TaskDecomposition,
     TaskDecompositionRequest,
+    TaskOutputContract,
     TaskReference,
     TimeBasis,
     TransformationClassification,
@@ -113,11 +114,11 @@ from task_transmorph.validation import (
     validate_activity_effort_estimation,
     validate_agentic_task_synthesis,
     validate_baseline_effort_estimates,
-    validate_task_decomposition_consistency,
     validate_human_agent_activity_model,
     validate_operational_decomposition,
     validate_retain_remove_classification,
     validate_stage_chain,
+    validate_task_decomposition_consistency,
 )
 
 __all__ = [
@@ -160,7 +161,6 @@ __all__ = [
     "OperationalDecomposition",
     "OperationalDecompositionRequest",
     "OperationalSubtask",
-    "TaskOutputContract",
     "ProvenanceRef",
     "ProviderAuthenticationError",
     "ProviderConfigurationError",
@@ -194,6 +194,7 @@ __all__ = [
     "TaskDecompositionError",
     "TaskDecompositionProvider",
     "TaskDecompositionRequest",
+    "TaskOutputContract",
     "TaskReference",
     "TimeBasis",
     "TraceInvocation",
@@ -219,12 +220,13 @@ __all__ = [
     "decompose_transformation",
     "estimate_transformation",
     "get_provider_model_catalog",
+    "recompute_transformation",
     "validate_activity_effort_estimation",
     "validate_agentic_task_synthesis",
     "validate_baseline_effort_estimates",
-    "validate_task_decomposition_consistency",
     "validate_human_agent_activity_model",
     "validate_operational_decomposition",
     "validate_retain_remove_classification",
     "validate_stage_chain",
+    "validate_task_decomposition_consistency",
 ]

@@ -196,7 +196,7 @@ def test_provider_and_provider_free_paths_have_quantitative_parity():
         provider_result.human_agent_activity_modeling,
         provider_result.activity_effort_estimation,
         accounting_mode="absolute",
-        baseline_effort=request.accounting_input.baseline_human_effort,
+        user_provided_baseline_effort=request.accounting_input.baseline_human_effort,
     )
 
     assert recomputed.accounting.model_dump() == provider_result.accounting.model_dump()

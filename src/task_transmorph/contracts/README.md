@@ -90,7 +90,7 @@ The `semantic_evaluation` field on `TransformationDecompositionResult` is typed 
 
 Host requests:
 
-- `TaskDecompositionRequest` — task, optional context, optional parent-output contract, optional measured `baseline_effort`. No transformation intent.
+- `TaskDecompositionRequest` — task, optional context, optional parent-output contract, and optional user-provided measured `baseline_effort`. No transformation intent.
 - `TransformationDecompositionRequest` — a frozen `TaskDecomposition`, preserved host-supplied `task_context`, transformation-specific context, and explicit `accounting_input` (`AbsoluteEffortInput` or `NormalizedAccountingInput`).
 - `TransformationProposalRequest` — the same frozen baseline and separate contexts without accounting input; used by exploratory normalized estimation, which constructs accounting after classification.
 

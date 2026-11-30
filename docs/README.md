@@ -16,6 +16,7 @@ This directory separates current reference material, active topic work, historic
 - [Baseline effort weighting audit](audits/baseline-effort-weighting.md) — provider-generated baseline ratios, prompt semantics, validation, normalization, and interpretability limitations.
 - [Downstream consumer audit](audits/downstream-consumer-audit.md) — accessible
   consumer usage and required public-API migrations after Phase 3.
+- [Phase 1E baseline effort terminology review](integration/05_phase_1e_baseline_effort_terminology_review.md) — provenance naming, recomputation API assessment, and schema compatibility findings.
 
 ## Active topic documentation
 

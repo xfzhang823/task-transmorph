@@ -14,7 +14,7 @@ assembly step:
 4. Estimate the effort carried by those activities, including support work.
 
 Providers only supply semantic judgements. The numeric outcome is produced by
-deterministic code: a single baseline calibration is selected, support work is
+deterministic code: a single resolved baseline effort is selected, support work is
 resolved, and all arithmetic is delegated to
 ``task_transmorph.domain.accounting``. A semantic evaluation runs last as a
 diagnostic checkpoint; its findings never mutate the accounting result.
@@ -283,7 +283,7 @@ def _assemble_transformation_result(
     """Turn validated stage outputs into the final result and its accounting.
 
     Support work is resolved from the activity model first, then the baseline
-    calibration (``W0``) is chosen once and reused so that every downstream
+    baseline effort (``W0``) is chosen once and reused so that every downstream
     value shares a single unit and time basis. The arithmetic itself is
     delegated to ``domain.accounting`` through the staged pipeline. Provenance
     from the baseline and every provider stage is concatenated rather than
@@ -323,17 +323,17 @@ def _compute_transformation_result(
     """Compute and assemble transformation accounting without providers."""
     responses = tuple(responses)
     baseline = request.task_decomposition.operational_decomposition
-    calibration, calibration_source = _select_baseline_calibration(request)
+    baseline_effort, baseline_effort_source = _select_baseline_effort(request)
     support_work = resolve_activity_support_work(
         estimation,
         activities,
         request.accounting_input,
-        baseline_effort=calibration,
+        baseline_effort=baseline_effort,
     )
     accounting_input = request.accounting_input.model_copy(
         update={"support_work": support_work}
     )
-    accounting_input = _apply_calibrated_partition(accounting_input, classification)
+    accounting_input = _apply_resolved_partition(accounting_input, classification)
     accounting = _run_staged_pipeline(
         baseline,
         classification,
@@ -353,7 +353,7 @@ def _compute_transformation_result(
         agentic_task_synthesis=synthesis,
         human_agent_activity_modeling=activities,
         activity_effort_estimation=estimation,
-        baseline_calibration_source=calibration_source,
+        baseline_calibration_source=baseline_effort_source,
         accounting=accounting,
         provenance_refs=(
             *request.task_decomposition.provenance_refs,
@@ -379,31 +379,39 @@ def recompute_transformation(
     activity_effort_estimation: ActivityEffortEstimation,
     *,
     accounting_mode: AccountingMode,
-    baseline_effort: EffortQuantity | None = None,
+    user_provided_baseline_effort: EffortQuantity | None = None,
 ) -> TransformationDecompositionResult:
     """Recompute an edited canonical transformation without providers.
 
     The four stage contracts are already-edited authoritative semantic state.
     ``accounting_mode`` selects normalized or absolute accounting; absolute
-    mode requires ``baseline_effort``. Derived accounting operands are built
+    mode requires ``user_provided_baseline_effort``. Derived accounting operands are built
     from the canonical baseline and classification rather than supplied by the
     caller.
     """
     accounting_mode = AccountingMode(accounting_mode)
-    if accounting_mode is AccountingMode.ABSOLUTE and baseline_effort is None:
+    if (
+        accounting_mode is AccountingMode.ABSOLUTE
+        and user_provided_baseline_effort is None
+    ):
         raise MissingAccountingInputError(
-            "absolute recomputation requires a measured baseline effort"
+            "absolute recomputation requires user-provided baseline effort"
         )
-    if accounting_mode is AccountingMode.NORMALIZED and baseline_effort is not None:
+    if (
+        accounting_mode is AccountingMode.NORMALIZED
+        and user_provided_baseline_effort is not None
+    ):
         raise MissingAccountingInputError(
-            "normalized recomputation does not accept measured baseline effort"
+            "normalized recomputation does not accept user-provided baseline effort"
         )
     operational = validate_operational_decomposition(
         request.task_decomposition.operational_decomposition
     )
     allocations = _allocate_baseline_from_operational(
         operational,
-        baseline_effort if accounting_mode is AccountingMode.ABSOLUTE else None,
+        user_provided_baseline_effort
+        if accounting_mode is AccountingMode.ABSOLUTE
+        else None,
     )
     task_decomposition = request.task_decomposition.model_copy(
         update={
@@ -417,9 +425,9 @@ def recompute_transformation(
     )
     allocation_input = (
         AbsoluteEffortInput(
-            baseline_human_effort=baseline_effort,
-            retained_human_work=baseline_effort,
-            gross_removed_work=baseline_effort,
+            baseline_human_effort=user_provided_baseline_effort,
+            retained_human_work=user_provided_baseline_effort,
+            gross_removed_work=user_provided_baseline_effort,
         )
         if accounting_mode is AccountingMode.ABSOLUTE
         else NormalizedAccountingInput(
@@ -440,7 +448,7 @@ def recompute_transformation(
         operational, activities, activity_effort_estimation
     )
     if accounting_mode is AccountingMode.ABSOLUTE:
-        accounting_input = _apply_calibrated_partition(allocation_input, classification)
+        accounting_input = _apply_resolved_partition(allocation_input, classification)
     else:
         retained = sum(
             item.baseline_effort_ratio
@@ -540,7 +548,7 @@ def _validate_transformation_evaluation(evaluation):
 def _apply_baseline_allocation(classification, task_decomposition, accounting_input):
     """Attach baseline effort to each classified subtask for accounting.
 
-    In absolute mode the subtask carries a calibrated (or directly allocated)
+    In absolute mode the subtask carries resolved (or directly allocated)
     effort value; in normalized mode it carries the provider's
     ``weight_ratio`` so accounting can scale it against ``W0``. Subtasks with no
     usable allocation are passed through untouched.
@@ -555,17 +563,17 @@ def _apply_baseline_allocation(classification, task_decomposition, accounting_in
         if isinstance(accounting_input, AbsoluteEffortInput)
         else AccountingMode.NORMALIZED
     )
-    calibrated = _calibrated_subtask_efforts(
+    resolved_efforts = _allocate_absolute_baseline_efforts(
         task_decomposition, accounting_input, allocations
     )
     updated = []
     for item in classification.classified_subtasks:
         allocation = allocations[item.subtask_id]
-        if mode is AccountingMode.ABSOLUTE and calibrated is not None:
+        if mode is AccountingMode.ABSOLUTE and resolved_efforts is not None:
             updated.append(
                 item.model_copy(
                     update={
-                        "effort": calibrated[item.subtask_id],
+                        "effort": resolved_efforts[item.subtask_id],
                         "baseline_effort_ratio": None,
                     }
                 )
@@ -593,8 +601,10 @@ def _apply_baseline_allocation(classification, task_decomposition, accounting_in
     return classification.model_copy(update={"classified_subtasks": tuple(updated)})
 
 
-def _calibrated_subtask_efforts(task_decomposition, accounting_input, allocations):
-    """Scale baseline subtask proportions to the authoritative absolute W0."""
+def _allocate_absolute_baseline_efforts(
+    task_decomposition, accounting_input, allocations
+):
+    """Allocate absolute baseline effort from authoritative proportions."""
     if not isinstance(accounting_input, AbsoluteEffortInput):
         return None
     baseline = accounting_input.baseline_human_effort
@@ -624,7 +634,7 @@ def _calibrated_subtask_efforts(task_decomposition, accounting_input, allocation
         )
         if total_quantity.value <= 0:
             raise MissingAccountingInputError(
-                "cannot calibrate absolute baseline effort from a zero bottom-up total"
+                "cannot allocate absolute baseline effort from a zero bottom-up total"
             )
         converted_total = 0
         for subtask_id, effort in products.items():
@@ -666,14 +676,14 @@ def _bottom_up_effort_products(task_decomposition, target=None):
             effort = convert_effort_quantity(effort, target.unit)
             if effort.time_basis is not target.time_basis:
                 raise IncompatibleEffortUnitError(
-                    "bottom-up subtask effort and supplied calibration must share a time basis"
+                    "bottom-up subtask effort and baseline effort must share a time basis"
                 )
         products[subtask_id] = effort
     return products
 
 
-def _apply_calibrated_partition(accounting_input, classification):
-    """Use classified calibrated subtask effort as the absolute W0 partition."""
+def _apply_resolved_partition(accounting_input, classification):
+    """Use classified resolved effort as the absolute W0 partition."""
     if not isinstance(accounting_input, AbsoluteEffortInput):
         return accounting_input
     items = classification.classified_subtasks
@@ -703,8 +713,8 @@ def _apply_calibrated_partition(accounting_input, classification):
     )
 
 
-def _select_baseline_calibration(request):
-    """Select supplied, bottom-up, or provider baseline calibration once."""
+def _select_baseline_effort(request):
+    """Select supplied or bottom-up baseline effort once."""
     accounting_input = request.accounting_input
     if isinstance(accounting_input, AbsoluteEffortInput):
         return accounting_input.baseline_human_effort, "supplied"

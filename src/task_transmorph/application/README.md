@@ -85,7 +85,7 @@ These checks establish **mathematical consistency**, not the accuracy of provide
 
 | Function | Module | Input → output | Calls a provider? |
 | --- | --- | --- | --- |
-| `decompose_task` | `task_decomposition.py` | Task + provider → `TaskDecomposition` (mandatory bottom-up estimates; optional measured baseline effort) | Yes |
+| `decompose_task` | `task_decomposition.py` | Task + provider → `TaskDecomposition` (mandatory bottom-up estimated baseline effort; optional user-provided baseline effort) | Yes |
 | `decompose_transformation` | `transformation_decomposition.py` | Existing `TaskDecomposition` + explicit accounting input + provider → `TransformationDecompositionResult` | Yes |
 | `estimate_transformation` | `normalized_estimation.py` | Existing `TaskDecomposition` + provider → normalized `TransformationDecompositionResult` | Yes |
 | `decompose` | `provider_service.py` | Canonical task request + transformation context + provider + explicit accounting → `TransformationDecompositionResult` | Yes |

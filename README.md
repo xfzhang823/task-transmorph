@@ -30,7 +30,6 @@ flowchart TD
     B --> C["Validated Baseline Subtasks<br/>deterministic normalized allocation"]
 
     C --> D["2. AI Transformation Analysis<br/>provider-assisted semantic proposals"]
-    T["AI Transformation Goal"] --> D
 
     D --> E["Retained · Removed · Added Human Work"]
     E --> F["3. Deterministic Impact Accounting"]
@@ -40,7 +39,7 @@ flowchart TD
     classDef assisted fill:#e8f1ff,stroke:#6088d8,color:#183153
     classDef computed fill:#e9f7ee,stroke:#66a37a,color:#183c28
 
-    class A,T input
+    class A input
     class B,D assisted
     class C,E,F,G computed
 ```

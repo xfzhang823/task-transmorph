@@ -257,7 +257,7 @@ def test_allocation_to_accounting_consistency():
     assert result.w1 == Decimal("70")
 
 
-def test_absolute_calibration_preserves_relative_proportions():
+def test_absolute_allocation_preserves_relative_proportions():
     normalized = allocate_effort(effort(1), {"a": 1, "b": 3})
     calibrated = allocate_effort(effort(200), {"a": 1, "b": 3})
 

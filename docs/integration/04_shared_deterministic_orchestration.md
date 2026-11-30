@@ -4,7 +4,7 @@
 
 Implemented on branch `main` at commit `e7ae91606b0f7c3b9d489ead28b476f352b5101e` (working tree; not committed). The implementation exposes provider-free recomputation through the existing deterministic transformation path. No new schema, contract, provider abstraction, persistence behavior, workflow behavior, or accounting formula was introduced.
 
-The provider-driven transformation path and `recompute_transformation()` now share `_compute_transformation_result()`. Provider-backed semantic evaluation remains in `_assemble_transformation_result()` after deterministic accounting. The recomputation entry point accepts the existing `TransformationProposalRequest`, an `AccountingMode`, and an optional measured `EffortQuantity`; it constructs the existing accounting input contracts internally and performs no provider, evaluator, network, or persistence operation.
+The provider-driven transformation path and `recompute_transformation()` now share `_compute_transformation_result()`. Provider-backed semantic evaluation remains in `_assemble_transformation_result()` after deterministic accounting. The recomputation entry point accepts the existing `TransformationProposalRequest`, an `AccountingMode`, and an optional `user_provided_baseline_effort` `EffortQuantity`; it constructs the existing accounting input contracts internally and performs no provider, evaluator, network, or persistence operation.
 
 ## Changed files
 
@@ -12,7 +12,7 @@ The provider-driven transformation path and `recompute_transformation()` now sha
 
 - Extracted deterministic calibration, support-work resolution, partitioning, staged validation/accounting, provenance assembly, and `TransformationDecompositionResult` construction into `_compute_transformation_result()`.
 - Kept `_assemble_transformation_result()` as the provider-path wrapper that invokes the shared computation and then performs the existing semantic evaluation.
-- Added public `recompute_transformation()` using the existing `TransformationProposalRequest`, four existing transformation stage contracts, `AccountingMode`, optional measured `EffortQuantity`, and the existing `TransformationDecompositionResult`.
+- Added public `recompute_transformation()` using the existing `TransformationProposalRequest`, four existing transformation stage contracts, `AccountingMode`, optional `user_provided_baseline_effort`, and the existing `TransformationDecompositionResult`.
 - Recomputed classification effort or normalized ratios from canonical baseline allocations before accounting.
 - Validated edited operational, classification, synthesis, activity, and activity-effort state in dependency order before deterministic computation.
 
@@ -100,7 +100,7 @@ The following subsection records the pre-correction gap identified during review
 
 The current public request requires redundant accounting operands. `TransformationDecompositionRequest` requires an `AbsoluteEffortInput` or `NormalizedAccountingInput` (`src/task_transmorph/contracts/provider.py:73-102`). `AbsoluteEffortInput` requires `baseline_human_effort`, `retained_human_work`, and `gross_removed_work` (`src/task_transmorph/contracts/effort.py:191-231`), while `NormalizedAccountingInput` requires retained and gross-removed ratios (`:234-274`). The latter fields are derived from canonical subtask allocations and classification, not independent authoritative recomputation inputs.
 
-Absolute recomputation uses only `baseline_human_effort` as the calibration input. `recompute_transformation()` regenerates allocations from nested baseline operands, `_apply_baseline_allocation()` regenerates classification effort, and `_apply_calibrated_partition()` replaces the supplied retained and gross-removed absolute values before `_run_staged_pipeline()` (`src/task_transmorph/application/transformation_decomposition.py:370-427,614-643`). Thus the absolute retained/removed fields are required for model construction but ignored as authoritative values.
+Absolute recomputation uses only `user_provided_baseline_effort` as the calibration input. `recompute_transformation()` regenerates allocations from nested baseline operands, `_apply_baseline_allocation()` regenerates classification effort, and `_apply_resolved_partition()` replaces the supplied retained and gross-removed absolute values before `_run_staged_pipeline()` (`src/task_transmorph/application/transformation_decomposition.py:370-427,614-643`). Thus the absolute retained/removed fields are required for model construction but ignored as authoritative values.
 
 Normalized recomputation does not replace the supplied retained and gross-removed ratios. It regenerates classification ratios, then `_validate_effort_handoff()` requires those regenerated ratios to equal the ratios supplied in `NormalizedAccountingInput` (`src/task_transmorph/application/staged_pipeline.py:68-145`). The ratios are therefore redundant caller inputs and consistency checks rather than values derived solely from canonical state.
 
@@ -155,8 +155,8 @@ The normalized ratios must currently equal the ratios implied by canonical basel
 
 ### Remaining duplicated deterministic logic
 
-- `_calibrated_subtask_efforts()` independently sums `effort_product()` values to derive a bottom-up total, while `_select_baseline_calibration()` independently sums the same products (`transformation_decomposition.py:544-612,645-658`). The existing shared `effort_product()` is reused, but the total/ratio sequencing is still duplicated.
-- `_apply_calibrated_partition()` separately sums classified effort to rebuild retained and removed work. This is necessary as a classification projection, but it repeats partition aggregation already checked by `_validate_effort_handoff()` and the accounting domain.
+- `_allocate_absolute_baseline_efforts()` independently sums `effort_product()` values to derive a bottom-up total, while `_select_baseline_effort()` independently sums the same products (`transformation_decomposition.py:544-612,645-658`). The existing shared `effort_product()` is reused, but the total/ratio sequencing is still duplicated.
+- `_apply_resolved_partition()` separately sums classified effort to rebuild retained and removed work. This is necessary as a classification projection, but it repeats partition aggregation already checked by `_validate_effort_handoff()` and the accounting domain.
 - Recompute validates the operational decomposition and full edited stage chain, then `_compute_transformation_result()` calls `_run_staged_pipeline()`, which validates the operational/classification prefix again. This is duplicated validation sequencing, not a second accounting formula.
 - Provider classification applies baseline allocation before downstream provider stages, and the shared deterministic function applies it again. The second application ensures canonical recomputation but is redundant on the provider path.
 - Activity effort multiplication in `resolve_activity_support_work()` remains a parallel product expression. It operates on `ActivityEffortEstimate`, not `BaselineSubtaskEffortEstimate`, so the existing typed `effort_product()` cannot be reused without broadening or adding an abstraction; no such change is justified by this review.
@@ -176,7 +176,7 @@ The review recommended permitting the recomputation boundary to derive retained/
 
 ## Phase 1D completion update
 
-The reviewed contract conflict is resolved. `recompute_transformation()` now accepts `TransformationProposalRequest`, the four existing canonical transformation stage contracts, `accounting_mode`, and optional `baseline_effort`; it no longer accepts `TransformationDecompositionRequest` or any derived accounting partition fields. `TransformationDecompositionRequest`, `AbsoluteEffortInput`, and `NormalizedAccountingInput` remain unchanged for provider-driven callers and are constructed internally only for the shared deterministic path.
+The reviewed contract conflict is resolved. `recompute_transformation()` now accepts `TransformationProposalRequest`, the four existing canonical transformation stage contracts, `accounting_mode`, and optional `user_provided_baseline_effort`; it no longer accepts `TransformationDecompositionRequest` or any derived accounting partition fields. `TransformationDecompositionRequest`, `AbsoluteEffortInput`, and `NormalizedAccountingInput` remain unchanged for provider-driven callers and are constructed internally only for the shared deterministic path.
 
 Minimal absolute recomputation:
 
@@ -189,7 +189,7 @@ result = recompute_transformation(
     activities,
     estimates,
     accounting_mode=AccountingMode.ABSOLUTE,
-    baseline_effort=EffortQuantity(
+    user_provided_baseline_effort=EffortQuantity(
         value=100, unit=EffortUnit.EFFORT, time_basis=TimeBasis.PER_OPERATION
     ),
 )
@@ -211,7 +211,7 @@ result = recompute_transformation(
 
 In absolute mode, the implementation regenerates allocations from nested baseline operands, applies the measured baseline only as calibration, derives retained and gross-removed work from classification, and constructs `AbsoluteEffortInput` internally. In normalized mode, it derives the retained and gross-removed ratios from regenerated classification ratios and constructs `NormalizedAccountingInput` internally. Supplying measured effort in normalized mode or omitting it in absolute mode is rejected.
 
-The bottom-up total is now derived through `_bottom_up_effort_products()` and reused by `_calibrated_subtask_efforts()` and `_select_baseline_calibration()`. Baseline allocation continues to reuse `effort_product()` and `allocate_effort()`. Repeated baseline-allocation application was removed from the shared deterministic computation; provider-driven stages apply it once before downstream semantic stages, while recomputation applies it once after canonical validation. Existing staged accounting validation remains at the accounting boundary to preserve invariant enforcement.
+The bottom-up total is now derived through `_bottom_up_effort_products()` and reused by `_allocate_absolute_baseline_efforts()` and `_select_baseline_effort()`. Baseline allocation continues to reuse `effort_product()` and `allocate_effort()`. Repeated baseline-allocation application was removed from the shared deterministic computation; provider-driven stages apply it once before downstream semantic stages, while recomputation applies it once after canonical validation. Existing staged accounting validation remains at the accounting boundary to preserve invariant enforcement.
 
 Regression coverage now explicitly verifies actual nested baseline operand edits, classification edits, activity-effort edits, absolute and normalized recomputation, provider/evaluator call stability, stale allocations, invalid references, and zero bottom-up denominator behavior. The provider parity test snapshots provider calls before recomputation and confirms no additional provider calls and no semantic evaluation are produced.
 

@@ -304,7 +304,9 @@ def _allocate_baseline(request, operational):
     return _allocate_baseline_from_operational(operational, request.baseline_effort)
 
 
-def _allocate_baseline_from_operational(operational, baseline_effort=None):
+def _allocate_baseline_from_operational(
+    operational, user_provided_baseline_effort=None
+):
     """Derive allocations from the authoritative nested effort operands."""
     subtasks = operational.operational_subtasks
     raw_weights = tuple(
@@ -326,13 +328,13 @@ def _allocate_baseline_from_operational(operational, baseline_effort=None):
     )
     absolute = (
         allocate_effort(
-            baseline_effort,
+            user_provided_baseline_effort,
             {
                 subtask.subtask_id: weight
                 for subtask, weight in zip(subtasks, raw_weights)
             },
         )
-        if baseline_effort is not None
+        if user_provided_baseline_effort is not None
         else {}
     )
     return tuple(

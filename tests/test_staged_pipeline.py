@@ -274,7 +274,9 @@ def test_recompute_transformation_regenerates_stale_allocations_without_provider
         make_human_activities(),
         make_activity_effort(),
         accounting_mode="absolute",
-        baseline_effort=EffortQuantity(value=100, unit=UNIT, time_basis=PER_OPERATION),
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=UNIT, time_basis=PER_OPERATION
+        ),
     )
 
     assert result.task_decomposition.baseline_effort_allocations[
@@ -313,7 +315,9 @@ def test_recompute_transformation_reflects_classification_edit():
         make_human_activities(),
         make_activity_effort(),
         accounting_mode="absolute",
-        baseline_effort=EffortQuantity(value=100, unit=UNIT, time_basis=PER_OPERATION),
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=UNIT, time_basis=PER_OPERATION
+        ),
     )
 
     assert result.accounting.retained_human_work.value == Decimal(30)
@@ -328,7 +332,9 @@ def test_recompute_transformation_reflects_activity_effort_edit():
         make_human_activities(),
         make_activity_effort(value=9),
         accounting_mode="absolute",
-        baseline_effort=EffortQuantity(value=100, unit=UNIT, time_basis=PER_OPERATION),
+        user_provided_baseline_effort=EffortQuantity(
+            value=100, unit=UNIT, time_basis=PER_OPERATION
+        ),
     )
 
     assert result.accounting.added_human_work.value == Decimal(9)
@@ -401,7 +407,7 @@ def test_recompute_transformation_rejects_invalid_activity_reference():
             make_human_activities(),
             invalid,
             accounting_mode="absolute",
-            baseline_effort=EffortQuantity(
+            user_provided_baseline_effort=EffortQuantity(
                 value=100, unit=UNIT, time_basis=PER_OPERATION
             ),
         )

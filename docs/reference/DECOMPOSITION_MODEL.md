@@ -6,7 +6,7 @@
 
 A task is a bounded unit of work performed to produce a defined output. `TaskReference` establishes task identity; `ParentOutputContract` establishes the output unit, completion boundary, and scope exclusions; and `TaskDecomposition` describes the operational work and expected baseline human effort required per completed parent-task output. A task does not inherently require one executor, sequential execution, or a particular staffing arrangement.
 
-Task decomposition answers “What work exists?” Its canonical input is `TaskDecompositionRequest`, which contains a host-neutral `TaskReference`, `task_context`, and optional measured baseline effort. It does not contain transformation context.
+Task decomposition answers “What work exists?” Its canonical input is `TaskDecompositionRequest`, which contains a host-neutral `TaskReference`, `task_context`, and optional user-provided measured baseline effort. It does not contain transformation context.
 
 `decompose_task(request, provider, evaluator=None)` asks a `TaskDecompositionProvider` to propose operational subtasks and one bottom-up effort estimate per subtask. The application validates the provider response for contract shape, identity, ordering, dependencies, and complete bottom-up effort coverage, then uses the configured LLM semantic evaluator for contextual operational judgment. After evaluator acceptance, expected effort products determine relative allocation weights, which are normalized deterministically to `W0 = 1.0`; an optional measured baseline materializes absolute allocations using those same derived weights.
 

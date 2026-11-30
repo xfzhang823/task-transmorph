@@ -1,4 +1,5 @@
 import importlib
+import subprocess
 import sys
 
 import pytest
@@ -43,3 +44,38 @@ def test_public_surface_excludes_internal_staged_handoff_contracts():
     assert not hasattr(package, "run_staged_pipeline")
     assert not hasattr(package, "StagedDecompositionResult")
     assert hasattr(package, "DecompositionProvider")
+
+
+def test_public_provider_contracts_initialize_after_fresh_import():
+    script = """
+from task_transmorph import (
+    ActivityEffortEstimationRequest,
+    AgenticTaskSynthesisRequest,
+    HumanAgentActivityModelingRequest,
+    OperationalDecompositionRequest,
+    RetainRemoveClassificationRequest,
+    TaskDecompositionRequest,
+    TaskReference,
+    TransformationDecompositionRequest,
+    TransformationProposalRequest,
+)
+
+request_types = (
+    TaskDecompositionRequest,
+    TransformationDecompositionRequest,
+    TransformationProposalRequest,
+    OperationalDecompositionRequest,
+    RetainRemoveClassificationRequest,
+    AgenticTaskSynthesisRequest,
+    HumanAgentActivityModelingRequest,
+    ActivityEffortEstimationRequest,
+)
+assert all(model.__pydantic_complete__ for model in request_types)
+TaskDecompositionRequest(task=TaskReference(task_name="fresh import"))
+"""
+    subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        capture_output=True,
+        text=True,
+    )

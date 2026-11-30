@@ -13,10 +13,12 @@ provider-generated accounting metrics.
 """
 
 from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from task_transmorph.contracts.effort import (
     AbsoluteEffortInput,
+    EffortQuantity,
     NormalizedAccountingInput,
 )
 from task_transmorph.contracts.provenance import (
@@ -28,9 +30,9 @@ from task_transmorph.contracts.stages import (
     AgenticTaskSynthesis,
     HumanAgentActivityModel,
     OperationalDecomposition,
-    TaskOutputContract,
     RetainRemoveClassification,
     TaskDecomposition,
+    TaskOutputContract,
     TaskReference,
 )
 
@@ -56,7 +58,7 @@ class TaskDecompositionRequest(BaseModel):
     task_output_contract: TaskOutputContract | None = Field(
         default=None, description="Optional completion boundary and scope exclusions."
     )
-    baseline_effort: "EffortQuantity | None" = Field(
+    baseline_effort: EffortQuantity | None = Field(
         default=None,
         description="Optional measured baseline effort; otherwise provider estimates are normalized.",
     )
@@ -183,7 +185,7 @@ class HumanAgentActivityModelingRequest(BaseModel):
     request: TransformationDecompositionRequest | TransformationProposalRequest
     operational_decomposition: OperationalDecomposition
     retain_remove_classification: RetainRemoveClassification
-    agentic_task_synthesis: "AgenticTaskSynthesis"
+    agentic_task_synthesis: AgenticTaskSynthesis
 
 
 class ActivityEffortEstimationRequest(BaseModel):
@@ -203,7 +205,7 @@ class ActivityEffortEstimationRequest(BaseModel):
     request: TransformationDecompositionRequest | TransformationProposalRequest
     operational_decomposition: OperationalDecomposition
     retain_remove_classification: RetainRemoveClassification
-    agentic_task_synthesis: "AgenticTaskSynthesis"
+    agentic_task_synthesis: AgenticTaskSynthesis
     human_agent_activity_modeling: "HumanAgentActivityModel"
 
 

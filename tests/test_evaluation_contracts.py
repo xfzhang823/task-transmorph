@@ -192,7 +192,7 @@ def test_rubric_is_versioned_and_contains_representative_guidance():
         "assigned operational responsibility",
         "reasonable alternative decompositions",
         "overlap, duplication, fragmentation",
-        "one parent-output denominator",
+        "one task-output denominator",
         "conditional, repeated, and rework activities",
         "internal workload is represented once",
         "passive waiting, queueing, and unattended processing",
@@ -437,7 +437,7 @@ def test_operational_prompt_defines_parent_output_and_effort_boundaries():
         "one bounded task output",
         "different native work units",
         "Include internal workload once",
-        "external parent-output volume",
+        "external task-output volume",
         "passive waiting",
         "unsupported precision",
     ):

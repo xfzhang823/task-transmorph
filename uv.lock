@@ -3321,6 +3321,7 @@ name = "task-transmorph"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "black" },
     { name = "pydantic" },
 ]
 
@@ -3358,6 +3359,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "black", specifier = ">=26.10.0" },
     { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=2.33.0" },
     { name = "google-genai", marker = "extra == 'providers'", specifier = ">=2.33.0" },
     { name = "openai", marker = "extra == 'deepseek'", specifier = ">=1.68.0" },

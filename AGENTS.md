@@ -1,94 +1,195 @@
-# Agent Guidance
+# AGENTS.md — Architectural Constitution
 
-## Purpose
+These rules apply repository-wide. Nested `AGENTS.md` files refine them without weakening them. Read applicable contracts, invariants, READMEs, and tests before changing a subsystem.
 
-This repository is a task and transformation decomposition library. It does not own workflow execution, capacity computation, scenarios, simulation, Monte Carlo, grid search, workforce planning, or alternative-scenario management.
+## Scope
 
-**Where to read next:** `contracts/` → [`README`](src/task_transmorph/contracts/README.md) + [decomposition model](docs/reference/DECOMPOSITION_MODEL.md); `domain/` → [`README`](src/task_transmorph/domain/README.md) + [accounting model](docs/reference/ACCOUNTING_MODEL.md); `application/` → [`README`](src/task_transmorph/application/README.md); `validation/` → [`README`](src/task_transmorph/validation/README.md); `providers/` → [`README`](src/task_transmorph/providers/README.md); invariants → [registry](docs/invariants/registry.yaml) + [audit](docs/invariants/AUDIT.md).
+Task Transmorph owns task and transformation decomposition, semantic estimation, validation, and deterministic human-effort accounting.
 
-## Canonical flow
+Workflow execution, capacity computation, period-volume scaling, scenarios, simulation, Monte Carlo, grid search, workforce planning, and alternative management belong downstream.
+
+## Core Principles
+
+- Every domain concept has one canonical meaning and authoritative owner.
+- Establish or verify contracts before changing implementations.
+- Separate semantic inference, validation, deterministic accounting, and orchestration.
+- Deterministic computation uses explicit inputs without persistence, network, hidden configuration, or side effects.
+- Preserve explicit units, time bases, denominators, and normalization bases.
+- Prefer existing canonical capabilities over duplicate implementations, speculative abstractions, and premature generalization.
+- Never invent missing information or introduce undocumented fallbacks.
+
+## Canonical Flow
 
 ```text
 decompose_task()
-      ↓
-TaskDecomposition
-      ↓
-decompose_transformation()
-      ↓
-TransformationDecompositionResult
+    → TaskDecomposition
+    → decompose_transformation()
+    → TransformationDecompositionResult
 ```
 
-`decompose()` is convenience composition only. `estimate_transformation()` is the opt-in normalized bridge: it constructs `W0 = 1.0` accounting itself and does not weaken `decompose_transformation()`'s explicit accounting-input contract.
+- `decompose()` is convenience composition only.
+- `estimate_transformation()` is the opt-in normalized bridge. It constructs `W0 = 1.0` accounting without weakening the explicit accounting-input contract of `decompose_transformation()`.
+- Transformation decomposition consumes an existing `TaskDecomposition`; it must not regenerate it.
 
-## Ownership rules
+## Ownership Boundaries
 
-- Task decomposition owns operational subtasks and baseline effort allocation.
-- Transformation decomposition owns RETAIN/REMOVE and added/support human work.
-- `src/task_transmorph/domain/accounting.py` owns deterministic accounting mathematics.
-- Providers propose semantic facts; they do not provide authoritative accounting metrics.
-- Transformation decomposition consumes an existing `TaskDecomposition` and must not regenerate it.
-- Complete bottom-up effort estimates are mandatory for canonical baseline decomposition (`validate_baseline_effort_estimates()` preserves an empty collection only when called directly).
-- Calculate each subtask's expected effort per task output as `expected_occurrences_per_task_output × active_effort_per_occurrence`; those products are the canonical allocation source.
-- Canonical baseline validation requires a resolved task-output contract (`output_unit` / `completion_boundary`).
-- Transformation stages run in fixed order: RETAIN/REMOVE classification → agentic task synthesis → human-agent activity modeling → activity-effort estimation.
-- Semantic evaluation is advisory: baseline evaluation may trigger at most two bounded repairs; transformation evaluation is diagnostic-only and never mutates accounting.
-- Normalize the derived weights to `W0 = 1.0` by calling the deterministic allocation utility; measured `baseline_effort` is optional and only materializes absolute values.
-- Do not add host-weight or allocator alternatives, equal-effort fallbacks, or a separate public allocation stage.
+- **Contracts:** Canonical schemas, identities, units, public interfaces, and semantic definitions.
+- **Task decomposition:** Operational subtasks and baseline effort allocation.
+- **Transformation decomposition:** RETAIN/REMOVE classification and added/support human work.
+- **Domain accounting:** Deterministic accounting mathematics. `src/task_transmorph/domain/accounting.py` is the sole accounting authority.
+- **Providers:** Semantic inference and estimation proposals, not authoritative accounting metrics.
+- **Validation:** Contract enforcement and untrusted-output validation.
+- **Application:** Stage orchestration and coordination without duplicating domain logic.
 
-## Accounting semantics
+Dependencies point toward stable contracts and domain capabilities. Pure domain computation must not depend on provider SDKs, application orchestration, or external infrastructure.
 
-- `baseline_human_effort` is the total original human effort (`W0`), not an additional component to sum.
-- Preserve the baseline partition: `W0 = retained_human_work + gross_removed_work`.
-- `gross_removed_work` is baseline work classified `REMOVE`; do not include newly introduced support work in it.
-- Preserve the post-transformation relationship: `W1 = retained_human_work + resolved_support_work`.
-- Gross removal is not net reduction; support work can reduce, eliminate, or exceed the gross reduction.
-- Do not invent or duplicate accounting formulas. `src/task_transmorph/domain/accounting.py` is the sole accounting authority.
-- Keep accounting modes explicit: normalized ratios are comparison units, never hours or capacity; absolute mode requires compatible `EffortQuantity` inputs.
-- Do not mix incompatible units, time bases, ratio denominators, or normalization bases.
+Core imports must not eagerly require optional provider SDKs.
 
-See [`docs/reference/ACCOUNTING_MODEL.md`](docs/reference/ACCOUNTING_MODEL.md) for accounting detail and [`docs/reference/DECOMPOSITION_MODEL.md`](docs/reference/DECOMPOSITION_MODEL.md) / [`docs/README.md`](docs/README.md) for decomposition semantics and the documentation index.
+## Decomposition Invariants
 
-## Forbidden regressions
+### Baseline
+
+- Canonical baseline decomposition requires complete bottom-up effort estimates and a resolved task-output contract (`output_unit`, `completion_boundary`).
+- `validate_baseline_effort_estimates()` preserves an empty collection only when called directly.
+- Expected subtask effort per task output equals `expected_occurrences_per_task_output × active_effort_per_occurrence`. These products are the canonical allocation source.
+- Normalize derived weights to `W0 = 1.0` using the deterministic allocation utility.
+- Measured `baseline_effort` is optional and materializes absolute values only.
+- No host-weight alternatives, alternate allocators, equal-effort fallbacks, or separate public allocation stage.
+
+### Transformation
+
+Execute stages in fixed order:
+
+1. RETAIN/REMOVE classification.
+2. Agentic task synthesis.
+3. Human-agent activity modeling.
+4. Activity-effort estimation.
+
+Semantic evaluation is advisory. Baseline evaluation may trigger at most two bounded repairs. Transformation evaluation is diagnostic-only and never mutates accounting.
+
+## Accounting Invariants
+
+- `baseline_human_effort` represents total original human effort (`W0`), not an additional component.
+- Baseline partition: `W0 = retained_human_work + gross_removed_work`.
+- Post-transformation effort: `W1 = retained_human_work + resolved_support_work`.
+- Gross removal contains only baseline work classified REMOVE, excluding introduced support work.
+- Gross removal is not net reduction. Support work may reduce, eliminate, or exceed gross reduction.
+- Normalized ratios are comparison units, never hours or capacity. Absolute accounting requires compatible `EffortQuantity` inputs.
+- Per-task-output effort must not be multiplied by external period volume.
+- Do not duplicate accounting formulas outside `domain/accounting.py` or silently change accounting semantics, support-ratio bases, units, tolerances, or zero-denominator behavior.
+
+## Compatibility and Security
 
 - Do not reintroduce `transformation_intent` or legacy `DecompositionRequest`.
-- Do not duplicate W0/W1 or derived accounting formulas outside the accounting domain.
-- Do not add scenario, simulation, Monte Carlo, grid-search, or alternative-management orchestration.
-- Do not make core imports eagerly require optional provider SDKs.
-- Do not add compatibility shims without concrete caller evidence.
-- Do not silently change accounting semantics, support-ratio bases, units, tolerances, or zero-denominator behavior.
-- Do not multiply per-task-output effort by external claims, tickets, invoices, or other period volume; volume and capacity stay downstream.
-- Do not read, stage, or commit `.env`; it is gitignored and may contain secrets.
+- Compatibility shims require concrete caller evidence and must remain isolated from canonical producers.
+- Preserve provider parity, untrusted-output validation, and optional SDK isolation.
+- Keep tests credential-free. Live semantic benchmarks are opt-in.
+- Never read, stage, or commit `.env`.
 
-## Change guidance
+## Change Protocol
 
-- Contract changes require checking public exports and validation.
-- Provider changes must preserve provider parity, untrusted-output validation, and SDK isolation.
-- Accounting changes require independent known-answer regression tests.
-- Effort changes require allocation-to-accounting handoff tests.
-- Public export changes require checking external consumers, especially AgenticAICompass.
+Identify the affected contract, invariant, authoritative owner, and external consumers before editing. Change the authoritative owner first, then affected validation, orchestration, projections, and tests.
 
-## Invariant-driven development
+Verification requirements by change type:
 
-`docs/invariants/registry.yaml` is the canonical machine-readable invariant index. Before changing decomposition, estimation, validation, or accounting behavior:
+- Contracts: public exports and validation.
+- Providers: parity, untrusted-output validation, SDK isolation.
+- Accounting: independent known-answer regression tests.
+- Effort estimation: allocation-to-accounting handoff tests.
+- Public interfaces: external consumers, especially AgenticAICompass.
 
-1. Identify the affected invariant IDs in the registry.
-2. Review each definition, owner, enforcement mechanism, and referenced test.
-3. Check the relevant evidence in [`docs/invariants/AUDIT.md`](docs/invariants/AUDIT.md) and [`docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md`](docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md).
-4. Preserve established contracts unless an intentional change is explicitly authorized.
+Preserve established contracts unless an intentional change is explicitly authorized.
 
-After changing relevant behavior:
+## Invariant-Driven Development
 
-1. Run focused regression tests for the affected invariants, then broader tests as appropriate.
-2. Keep implementation, tests, registry metadata, and audit evidence consistent. Update registry metadata when ownership, enforcement, or a contract definition changes; update audit evidence when behavioral coverage changes.
-3. Report the affected invariant IDs and verification results.
+`docs/invariants/registry.yaml` is the canonical machine-readable invariant index. It is descriptive, not loaded at runtime.
 
-`verified` invariants are established by implementation and focused evidence; `partial` invariants are not fully machine-enforced; `proposed` invariants are non-authoritative. Do not promote proposed invariants into mandatory behavior, silently weaken an invariant, or change production formulas merely to satisfy a failing test. The registry is descriptive and is not loaded at runtime.
+Before changing decomposition, estimation, validation, or accounting:
 
-The behavioral coverage audit identifies `CMP-001` (baseline effort product), `CMP-005` (W0 baseline partition), and `CMP-010` (bottom-up allocation precedence) as important computational contracts with dedicated regression coverage. `CMP-009` and `SEM-001` remain `partial`, not fully machine-enforced gates.
+1. Identify affected invariant IDs.
+2. Review definitions, ownership, enforcement, and referenced tests.
+3. Review relevant evidence in the invariant audits.
+
+After implementation:
+
+1. Run focused invariant regression tests, then broader tests as appropriate.
+2. Keep implementation, tests, registry metadata, and audit evidence consistent.
+3. Update registry metadata when definitions, ownership, or enforcement change; update audits when behavioral coverage changes.
+4. Report affected invariant IDs and verification results.
+
+Invariant status:
+
+- `verified`: established by implementation and focused evidence.
+- `partial`: not fully machine-enforced.
+- `proposed`: non-authoritative.
+
+Do not silently weaken invariants, promote proposed invariants into mandatory behavior, or change production formulas merely to satisfy failing tests.
+
+The registry and audits govern current invariant status; do not duplicate their evolving coverage inventory here.
+
+## Engineering Tools
+
+Prefer deterministic tools and existing repository commands over manual inspection or generated scripts.
+
+| Purpose | Tool |
+|---|---|
+| Code and reference search | `rg`, `rg --files` |
+| Structural search | `ast-grep`, `ctags` |
+| Code size and complexity | `cloc`, `radon` |
+| Dependency discovery | `pydeps` |
+| Architectural enforcement | `import-linter`, configured import guardrails |
+| Static analysis | `ruff`, configured type checker |
+| Dead code discovery | `vulture` |
+| Dependency hygiene | `deptry` |
+| Behavioral verification | `pytest`, `hypothesis`, `pytest-cov` |
+| Output filtering | `jq`, `git diff` |
+
+Reuse configured tools and the project environment. Scope commands to affected modules. Prefer concise findings, violations, and changed symbols over full source or raw output.
+
+Treat heuristic findings as candidates requiring verification. Report unavailable tools and skipped checks; do not install dependencies without authorization.
+
+## Structural Refactoring
+
+Applies to module splitting, merging, relocation, and substantial restructuring.
+
+### 1. Baseline
+
+- Run `cloc --by-file <target_dir>`. Review modules exceeding 350 LOC; size alone does not justify splitting.
+- Run `radon cc <target_dir> -s -n C` to identify elevated complexity.
+- Run `pydeps <package_path> --show-deps --no-output` to capture static dependencies.
+- Run `pydeps <package_path> --show-cycles --no-output` to inspect cycles.
+- Identify incoming/outgoing dependencies, external consumers, public contracts, invariant IDs, and compatibility debt.
+- Establish a relevant test baseline.
+
+### 2. Target Architecture Blueprint
+
+Specify:
+
+- Module filenames, responsibilities, and ownership.
+- Allowed directed imports forming a strict DAG.
+- Public signatures and contract changes, if any.
+- Preserved formulas, schemas, stage ordering, and invariants.
+- Migration sequence and estimated LOC distribution.
+
+Document existing cycles outside the approved scope. Do not expand them or use them to justify new dependencies.
+
+### 3. Approval Gate
+
+Stop after presenting the blueprint. Obtain explicit user approval before modifying repository files. Material deviations require renewed approval.
+
+### 4. Implementation and Verification
+
+- Execute the approved blueprint in incremental, testable phases.
+- Repeat baseline LOC, complexity, dependency, and cycle checks using identical scope and settings.
+- Verify actual imports against the blueprint and run configured import guardrails.
+- Verify public contracts, invariant tests, and regression tests.
+- Report before/after LOC, dependency changes, affected invariant IDs, test results, deviations, and unresolved issues.
+
+Prioritize cohesion, separation of concerns, and minimal coupling over arbitrary LOC reduction.
 
 ## Verification
 
-When the repository virtual environment is available, use the project environment explicitly:
+Use the project environment explicitly:
 
 ```bash
 .venv/bin/python -m pytest
@@ -98,10 +199,28 @@ When the repository virtual environment is available, use the project environmen
 git diff --check
 ```
 
-Run the invariant metadata check when registry files change:
+When registry files change:
 
 ```bash
 .venv/bin/python -m pytest tests/test_invariant_registry.py
 ```
 
-The pytest, Ruff, or compileall commands may be unavailable in a partial local environment, and unrelated pre-existing findings may remain. Report those conditions rather than changing dependencies or unrelated files to make the checks pass. Keep tests credential-free; live semantic benchmarks are opt-in and must not be run as part of ordinary verification.
+Run configured type checks and import guardrails where applicable. Report unavailable tools, skipped checks, and pre-existing failures. Do not modify unrelated files or dependencies to make checks pass.
+
+## Authoritative References
+
+Read only references relevant to the affected subsystem.
+
+| Subsystem | Reference |
+|---|---|
+| Contracts | `src/task_transmorph/contracts/README.md` |
+| Domain | `src/task_transmorph/domain/README.md` |
+| Application | `src/task_transmorph/application/README.md` |
+| Validation | `src/task_transmorph/validation/README.md` |
+| Providers | `src/task_transmorph/providers/README.md` |
+| Decomposition | `docs/reference/DECOMPOSITION_MODEL.md` |
+| Accounting | `docs/reference/ACCOUNTING_MODEL.md` |
+| Invariant registry | `docs/invariants/registry.yaml` |
+| Invariant audit | `docs/invariants/AUDIT.md` |
+| Behavioral coverage | `docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md` |
+| Documentation index | `docs/README.md` |

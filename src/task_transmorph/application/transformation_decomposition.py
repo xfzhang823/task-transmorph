@@ -168,9 +168,16 @@ def decompose_transformation(
 
 def _decompose_transformation(request, provider, provider_name, *, evaluator=None):
     """Run the semantic stages first, then assemble the deterministic result."""
-    classification, synthesis, activities, estimation, responses = (
-        _classify_transformation(request, provider, provider_name)
+    classification, classification_response = _classify_transformation(
+        request, provider, provider_name
     )
+    classification = _apply_baseline_allocation(
+        classification, request.task_decomposition, request.accounting_input
+    )
+    synthesis, activities, estimation, responses = _complete_transformation_stages(
+        request, provider, provider_name, classification
+    )
+    responses = (classification_response, *responses)
     return _assemble_transformation_result(
         request,
         provider,
@@ -185,19 +192,7 @@ def _decompose_transformation(request, provider, provider_name, *, evaluator=Non
 
 
 def _classify_transformation(request, provider, provider_name):
-    """Drive the four semantic provider stages, validating each output in turn.
-
-    The order is fixed because every request embeds the accepted output of the
-    previous stage: RETAIN/REMOVE classification, agentic task synthesis,
-    human/agent activity modelling, and activity effort estimation. Provider
-    responses are untrusted, so each one is validated against the baseline
-    before it is passed downstream.
-
-    Returns:
-        A tuple of ``(classification, synthesis, activities, estimation,
-        responses)`` where ``responses`` keeps the raw provider responses so
-        their provenance survives into the final result.
-    """
+    """Classify baseline subtasks independently of accounting mode."""
     baseline = request.task_decomposition.operational_decomposition
     classification_response = call_stage(
         provider_name,
@@ -208,10 +203,15 @@ def _classify_transformation(request, provider, provider_name):
             operational_decomposition=baseline,
         ),
     )
-    classification = validate_classification_response(baseline, classification_response)
-    classification = _apply_baseline_allocation(
-        classification, request.task_decomposition, request.accounting_input
+    return (
+        validate_classification_response(baseline, classification_response),
+        classification_response,
     )
+
+
+def _complete_transformation_stages(request, provider, provider_name, classification):
+    """Run synthesis, activity modelling, and effort estimation."""
+    baseline = request.task_decomposition.operational_decomposition
     synthesis_response = call_stage(
         provider_name,
         ProviderStage.AGENTIC_TASK_SYNTHESIS,
@@ -253,12 +253,10 @@ def _classify_transformation(request, provider, provider_name):
         baseline, activities, estimation_response
     )
     return (
-        classification,
         synthesis,
         activities,
         estimation,
         (
-            classification_response,
             synthesis_response,
             activity_response,
             estimation_response,

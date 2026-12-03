@@ -7,6 +7,7 @@ from task_transmorph.application.provider_factory import resolve_provider
 from task_transmorph.application.transformation_decomposition import (
     _assemble_transformation_result,
     _classify_transformation,
+    _complete_transformation_stages,
 )
 from task_transmorph.contracts.effort import NormalizedAccountingInput
 from task_transmorph.contracts.provider import (
@@ -172,9 +173,13 @@ def estimate_transformation(
         current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
     )
     with tracer.session(request_id):
-        classification, synthesis, activities, estimation, responses = (
-            _classify_transformation(proposal_request, provider, provider_name)
+        classification, classification_response = _classify_transformation(
+            proposal_request, provider, provider_name
         )
+        synthesis, activities, estimation, responses = _complete_transformation_stages(
+            proposal_request, provider, provider_name, classification
+        )
+        responses = (classification_response, *responses)
         accounting_input, estimates = normalized_accounting_from_classification(
             task_decomposition, classification
         )

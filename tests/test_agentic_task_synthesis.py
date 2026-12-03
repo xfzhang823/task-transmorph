@@ -23,6 +23,7 @@ from task_transmorph import (
     UnknownReferenceError,
     decompose_task,
     decompose_transformation,
+    estimate_transformation,
     recompute_transformation,
     validate_agentic_task_synthesis,
 )
@@ -174,7 +175,26 @@ def test_canonical_synthesis_precedes_activity_effort_without_changing_accountin
         "sub-2",
     )
     assert result.accounting.w0 == Decimal(100)
+    assert result.accounting.retained_human_work.value == Decimal(60)
+    assert result.accounting.gross_removed_work.value == Decimal(40)
+    assert result.accounting.added_human_work.value == Decimal(14)
     assert result.accounting.w1 == Decimal(74)
+    assert result.accounting.gross_removed_work_ratio == Decimal("0.40")
+    assert result.accounting.net_remaining_work_ratio == Decimal("0.74")
+    assert result.accounting.net_substitution_ratio == Decimal("0.26")
+
+
+def test_proposal_estimation_derives_normalized_accounting_numerically():
+    provider = BoundaryProvider()
+    baseline = decompose_task(task_request(), provider)
+
+    result = estimate_transformation(baseline, provider)
+
+    assert result.accounting.w0 == Decimal(1)
+    assert result.accounting.w1 == Decimal("0.74")
+    assert result.accounting.gross_removed_work_ratio == Decimal("0.40")
+    assert result.accounting.added_human_work_ratio == Decimal("0.14")
+    assert result.accounting.net_remaining_work_ratio == Decimal("0.74")
     assert result.accounting.net_substitution_ratio == Decimal("0.26")
 
 

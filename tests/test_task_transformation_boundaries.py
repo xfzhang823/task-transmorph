@@ -13,7 +13,6 @@ from task_transmorph import (
     HumanAgentActivityModel,
     OperationalDecomposition,
     OperationalSubtask,
-    TaskOutputContract,
     ProviderProvenance,
     ProviderStage,
     ProviderStageResponse,
@@ -21,6 +20,7 @@ from task_transmorph import (
     SupportWorkInput,
     SupportWorkInputs,
     TaskDecompositionRequest,
+    TaskOutputContract,
     TaskReference,
     TimeBasis,
     TransformationClassification,
@@ -165,14 +165,17 @@ class BoundaryProvider:
                     ClassifiedSubtask(
                         subtask_id="sub-1",
                         classification=TransformationClassification.RETAIN,
+                        rationale="Baseline work remains human-performed.",
                     ),
                     ClassifiedSubtask(
                         subtask_id="sub-2",
                         classification=TransformationClassification.REMOVE,
+                        rationale="Baseline work is delegated to the agent.",
                     ),
                     ClassifiedSubtask(
                         subtask_id="sub-3",
                         classification=TransformationClassification.RETAIN,
+                        rationale="Baseline work remains human-performed.",
                     ),
                 ),
             ),

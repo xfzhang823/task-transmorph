@@ -149,6 +149,77 @@ The four public application entry points map to the canonical flow:
 
 `provider` can be a constructed provider object or the built-in name `"openai"`, `"gemini"`, or `"deepseek"`. A named provider can receive a per-call `model` and `max_output_tokens` override. Import protocols from `task_transmorph.interfaces` when implementing a custom provider.
 
+## Code and File Structure
+
+The installable package lives under `src/task_transmorph/`. The directories are organized by responsibility: contracts define the shared vocabulary, providers propose semantic facts, validation checks untrusted stage output, application code coordinates the pipeline, and domain code performs the deterministic math. This separation makes it possible to use the contracts and accounting without importing an optional provider SDK.
+
+```
+task_transmorph
+├── application
+│   ├── __init__.py
+│   ├── _provider_stage.py
+│   ├── _semantic_evaluation.py
+│   ├── activity_effort_estimation.py
+│   ├── normalized_estimation.py
+│   ├── provider_factory.py
+│   ├── provider_service.py
+│   ├── README.md
+│   ├── staged_pipeline.py
+│   ├── task_decomposition.py
+│   └── transformation_decomposition.py
+├── contracts
+│   ├── __init__.py
+│   ├── accounting.py
+│   ├── decomposition.py
+│   ├── effort.py
+│   ├── provenance.py
+│   ├── provider.py
+│   ├── README.md
+│   └── stages.py
+├── domain
+│   ├── __init__.py
+│   ├── accounting.py
+│   ├── allocation.py
+│   └── README.md
+├── evaluation
+│   ├── __init__.py
+│   ├── contracts.py
+│   ├── README.md
+│   └── rubric.py
+├── interfaces
+│   ├── __init__.py
+│   ├── provider.py
+│   ├── README.md
+│   └── semantic_evaluator.py
+├── providers
+│   ├── __init__.py
+│   ├── _semantic.py
+│   ├── _shared.py
+│   ├── deepseek.py
+│   ├── gemini.py
+│   ├── openai.py
+│   ├── prompts.py
+│   └── README.md
+├── validation
+│   ├── __init__.py
+│   ├── README.md
+│   └── stages.py
+├── __init__.py
+├── catalog.py
+├── errors.py
+└── tracing.py
+```
+
+### Where to look
+
+- `application/` contains the public workflow entry points and stage orchestration. Start with `task_decomposition.py`, `transformation_decomposition.py`, or `normalized_estimation.py` when following an end-to-end request.
+- `contracts/` contains the provider-neutral Pydantic models: task decompositions, transformation stages, effort quantities, accounting inputs, and provenance.
+- `domain/` is the small, pure-math core. `allocation.py` derives normalized baseline shares, while `accounting.py` is the sole authority for W0/W1 and the related ratios and effect classification.
+- `interfaces/` defines the protocols custom providers and semantic evaluators implement; `providers/` contains the bundled OpenAI, Gemini, and DeepSeek adapters and their prompts.
+- `validation/` checks identity, coverage, dependencies, units, and stage relationships before downstream processing. `evaluation/` contains the provider-neutral semantic evaluation contracts and rubrics.
+
+The surrounding repository has a few complementary locations: `examples/` contains runnable workflows and worked explanations, `tests/` contains the credential-free regression suite, `docs/` holds the deeper contracts and invariant audits, and `benchmarks/` is reserved for benchmark and replay workflows. The `README.md` files inside the package directories provide the next level of detail without turning this overview into a module reference.
+
 ## API Data Structures
 
 The public contracts are Pydantic models. The following shapes show the fields most applications use; they are abbreviated views, not complete schemas.

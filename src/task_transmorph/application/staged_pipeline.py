@@ -13,7 +13,7 @@ from task_transmorph.contracts.stages import (
     OperationalDecomposition,
     RetainRemoveClassification,
 )
-from task_transmorph.domain.accounting import account_absolute, account_normalized
+from task_transmorph.domain.effort_accounting import account_absolute, account_normalized
 from task_transmorph.errors import (
     IncompatibleEffortUnitError,
     MissingAccountingInputError,

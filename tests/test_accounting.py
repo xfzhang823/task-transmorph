@@ -94,6 +94,18 @@ def test_reference_absolute_case_has_distinct_gross_and_net_metrics():
     assert result.gross_removed_work_ratio != result.net_substitution_ratio
 
 
+@pytest.mark.parametrize(
+    ("accounting", "account"),
+    [
+        (absolute_input(), account_absolute),
+        (normalized_input(), account_normalized),
+    ],
+)
+def test_accounting_rejects_unresolved_support_work(accounting, account):
+    with pytest.raises(AccountingInvariantError, match="support work must be resolved"):
+        account(accounting.model_copy(update={"support_work": None}))
+
+
 def test_normalized_reference_is_semantically_equivalent_to_absolute():
     absolute = account_absolute(absolute_input())
     normalized = account_normalized(normalized_input())

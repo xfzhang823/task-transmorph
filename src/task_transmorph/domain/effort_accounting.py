@@ -1,9 +1,11 @@
 """Deterministic canonical W0/W1 accounting.
 
 The domain treats original human work and newly introduced support work as
-separate quantities.  For compatible absolute inputs, ``W0`` is the original
-baseline and must satisfy ``W0 = retained + gross_removed``.  ``W1`` is the
-post-transformation human effort and is ``retained + resolved_support``.
+separate quantities.
+
+For compatible absolute inputs, ``W0`` is the original baseline and must satisfy
+``W0 = retained + gross_removed``.  ``W1`` is the post-transformation human effort
+and is ``retained + resolved_support``.
 """
 
 from collections.abc import Iterable
@@ -24,6 +26,7 @@ from task_transmorph.contracts.effort import (
     NormalizedAccountingInput,
     RatioBasis,
     SupportWorkInput,
+    SupportWorkInputs,
 )
 from task_transmorph.domain.allocation import DEFAULT_TOLERANCE
 from task_transmorph.errors import (
@@ -87,15 +90,29 @@ def _support_to_absolute(
     )
 
 
+def _require_support_work(
+    support_work: SupportWorkInputs | None,
+) -> SupportWorkInputs:
+    if support_work is None:
+        raise AccountingInvariantError(
+            "support work must be resolved before domain accounting"
+        )
+    return support_work
+
+
 def classify_effect(
     w0: Decimal, w1: Decimal, tolerance: Decimal = DEFAULT_TOLERANCE
 ) -> EffectClassification:
-    """Derive effect from original and post-transformation work totals.
+    """
+    Classify whether a change reduced, increased, or had no net impact on human effort.
 
-    ``w0`` is original human effort and ``w1`` is remaining human effort after
-    transformation.  Values are never clamped: support work can exceed gross
-    removal, producing a degradation and a negative net-substitution ratio.
-    The tolerance defines the neutral band around equality.
+    Compares baseline human work (``w0``) against remaining human work after
+    automation/support overhead (``w1``):
+    - GAIN: ``w1`` is meaningfully lower than ``w0`` (net effort saved).
+    - DEGRADATION: ``w1`` exceeds ``w0`` (verification/support overhead cost more
+      effort than automation removed). Values are unclamped, allowing negative savings.
+    - NEUTRAL: ``w1`` is within ``±tolerance`` of ``w0`` (guards against Decimal
+      division/rounding noise and negligible differences).
     """
     if w1 < w0 - tolerance:
         return EffectClassification.GAIN
@@ -121,13 +138,14 @@ def account_normalized(
     values before this function is called.  Absolute support effort is not a
     valid representation in normalized mode.
     """
-    w0 = Decimal("1")
+    w0 = Decimal(1)
     retained = accounting.retained_work_ratio
     removed = accounting.gross_removed_work_ratio
     if not _close(retained + removed, w0, tolerance):
         raise AccountingInvariantError(
             "retained and gross-removed normalized work must sum to 1"
         )
+    support_work = _require_support_work(accounting.support_work)
     support_values = [
         _support_to_normalized(
             support,
@@ -136,8 +154,8 @@ def account_normalized(
             mode=AccountingMode.NORMALIZED,
         )
         for support in (
-            accounting.support_work.ai_interaction,
-            accounting.support_work.ai_verification,
+            support_work.ai_interaction,
+            support_work.ai_verification,
         )
     ]
     ai_interaction, ai_verification = support_values
@@ -188,36 +206,38 @@ def account_absolute(
     w0 = baseline.value
     if w0 <= 0:
         raise ZeroBaselineError("baseline W0 must be positive for impact accounting")
-    retained = retained_quantity.value
-    removed = removed_quantity.value
-    if not _close(retained + removed, w0, tolerance):
+    if not _close(
+        retained_quantity.value + removed_quantity.value,
+        w0,
+        tolerance,
+    ):
         raise AccountingInvariantError(
             "retained and gross-removed effort must reconcile to W0"
         )
+    support_work = _require_support_work(accounting.support_work)
     supports = (
-        accounting.support_work.ai_interaction,
-        accounting.support_work.ai_verification,
+        support_work.ai_interaction,
+        support_work.ai_verification,
     )
     for support in supports:
-        if support.basis is RatioBasis.ABSOLUTE_EFFORT:
-            if (
-                support.unit is not baseline.unit
-                or support.time_basis is not baseline.time_basis
-            ):
-                raise IncompatibleEffortUnitError(
-                    "absolute support effort must match W0 unit/time basis"
-                )
+        if support.basis is RatioBasis.ABSOLUTE_EFFORT and (
+            support.unit is not baseline.unit
+            or support.time_basis is not baseline.time_basis
+        ):
+            raise IncompatibleEffortUnitError(
+                "absolute support effort must match W0 unit/time basis"
+            )
     ai_interaction, ai_verification = (
-        _support_to_absolute(support, w0=w0, gross_removed=removed)
+        _support_to_absolute(support, w0=w0, gross_removed=removed_quantity.value)
         for support in supports
     )
     added = ai_interaction + ai_verification
-    w1 = retained + added
-    unit = baseline.unit
-    period = baseline.time_basis
+    w1 = retained_quantity.value + added
 
     def quantity(value: Decimal) -> EffortQuantity:
-        return EffortQuantity(value=value, unit=unit, time_basis=period)
+        return EffortQuantity(
+            value=value, unit=baseline.unit, time_basis=baseline.time_basis
+        )
 
     return CanonicalTransformationImpact(
         accounting_mode=AccountingMode.ABSOLUTE,
@@ -230,7 +250,7 @@ def account_absolute(
         net_human_effort=quantity(w1),
         w0=w0,
         w1=w1,
-        gross_removed_work_ratio=removed / w0,
+        gross_removed_work_ratio=removed_quantity.value / w0,
         added_human_work_ratio=added / w0,
         net_remaining_work_ratio=w1 / w0,
         net_substitution_ratio=1 - (w1 / w0),
@@ -248,8 +268,8 @@ def aggregate_baseline_rows(
     support work is not represented by this helper and must not be included in
     either total.
     """
-    retained = Decimal("0")
-    removed = Decimal("0")
+    retained = Decimal(0)
+    removed = Decimal(0)
     for row in rows:
         if row.effort is None:
             raise AccountingInvariantError(f"row {row.row_id!r} has no effort")

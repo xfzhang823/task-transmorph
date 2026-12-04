@@ -1,4 +1,14 @@
-"""Opt-in, provider-neutral JSONL tracing for LLM-backed decomposition."""
+"""Opt-in, provider-neutral JSONL tracing for LLM-backed decomposition.
+
+Illustrative JSONL events::
+
+    {"event": "llm.request", "stage": "operational_decomposition", "provider": "openai"}
+    {"event": "llm.response", "stage": "operational_decomposition", "result": "success"}
+    {"event": "execution.summary", "result": "success"}
+
+Console tracing emits a shorter diagnostic line to stderr. Content is omitted
+unless explicitly enabled and is redacted where possible.
+"""
 
 from __future__ import annotations
 

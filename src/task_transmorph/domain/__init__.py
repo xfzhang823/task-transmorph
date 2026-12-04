@@ -1,6 +1,6 @@
 """Pure deterministic Task Transmorph domain operations."""
 
-from task_transmorph.domain.accounting import (
+from task_transmorph.domain.effort_accounting import (
     DEFAULT_TOLERANCE,
     account_absolute,
     account_normalized,

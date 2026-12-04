@@ -127,7 +127,7 @@ aggregate_baseline_rows(
 
 ### Preconditions
 
-The domain does not resolve inputs. In particular, `support_work` is nullable on the input contracts so the application can decide between host-supplied and estimated support; by the time `account_absolute` or `account_normalized` is called, the caller must pass a resolved `SupportWorkInputs` bundle. The staged handoff in `application/staged_pipeline.py` does exactly that.
+The domain does not resolve inputs. In particular, `support_work` is nullable on the input contracts so the application can decide between host-supplied and estimated support; by the time `account_absolute` or `account_normalized` is called, the caller must pass a resolved `SupportWorkInputs` bundle. The staged handoff in `application/staged_pipeline.py` does exactly that. A direct domain call with unresolved support raises `AccountingInvariantError` rather than treating missing support as zero.
 
 ## Usage examples
 
@@ -270,6 +270,7 @@ The package imports no provider SDK, no application module, no tracing, and no p
 
 - Retained plus gross-removed work must reconcile to `W0` within tolerance; a mismatch raises `AccountingInvariantError`.
 - Absolute quantities must share one unit and time basis; otherwise `IncompatibleEffortUnitError`.
+- Resolved support work is required; missing `support_work` raises `AccountingInvariantError`.
 - Absolute `W0` must be positive; otherwise `ZeroBaselineError`.
 - Absolute support work must match the baseline unit and basis; otherwise `IncompatibleEffortUnitError`.
 - Absolute support work under normalized accounting raises `RatioBasisError`.

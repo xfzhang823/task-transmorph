@@ -151,7 +151,22 @@ The four public application entry points map to the canonical flow:
 
 ## Code and File Structure
 
-The installable package lives under `src/task_transmorph/`. The directories are organized by responsibility: contracts define the shared vocabulary, providers propose semantic facts, validation checks untrusted stage output, application code coordinates the pipeline, and domain code performs the deterministic math. This separation makes it possible to use the contracts and accounting without importing an optional provider SDK.
+The installable package lives under `src/task_transmorph/`. The directories follow the path of a request: 
+* `application/` coordinates the workflow
+* `contracts/` defines the shared data vocabulary 
+* `providers/` proposes semantic facts through LLM integrations 
+* `validation/` checks those untrusted proposals 
+* `domain/` performs the deterministic allocation and W0/W1 accounting 
+* `evaluation/` defines semantic-review contracts and rubrics
+* `interfaces/` defines the protocols for custom providers and evaluators.
+
+In practical terms, start in `application/` to understand what the library does end to end. 
+
+Read `contracts/` when you need to know the shape or meaning of an input or result; read `providers/` when you need to change an integration or prompt; and read `domain/` when you need to verify a number. 
+
+The root modules provide cross-cutting support: `errors.py` defines shared exceptions, `catalog.py` describes available provider models, and `tracing.py` provides opt-in request tracing.
+
+Outside the package, `examples/` shows runnable workflows, `tests/` contains credential-free regression coverage, and `docs/` records the deeper contracts and invariants. `benchmarks/` is reserved for benchmark and replay work rather than the core runtime path.
 
 ```
 task_transmorph

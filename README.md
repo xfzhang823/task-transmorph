@@ -1,28 +1,43 @@
 # Task Transmorph
 
-Task Transmorph is a host-neutral Python library for answering two related questions:
+**Human augmentation through selective substitution.**
 
-1. What operational work makes up a task, and how is its baseline effort distributed?
-2. What happens to that work when an AI-assisted transformation is introduced?
+The debate over AI and the future of work is often framed as automation (our replacement) versus augmentation (our superpower). But are the two really opposing paradigms? In many cases, substitution is precisely how augmentation occurs. AI can augment human productivity by taking over the work that constrains it.
 
-It uses providers for semantic proposals—subtasks, effort rationales, RETAIN/REMOVE classifications, and human interaction or verification activities—and uses deterministic application code for allocation and accounting. The main result is a validated `TransformationDecompositionResult` containing the transformation facts, assumptions, provenance, and canonical W0/W1 impact metrics.
+Inspired by MIT Sloan's research on human-machine complementarities ([*The EPOCH of AI*](https://ssrn.com/abstract=5028371)), Task Transmorph "granularized" the idea: Rather than treating a task as an indivisible unit, what if we break it down and examine how AI reshapes the composition of human work?
 
-Task Transmorph is output-unit anchored. It models expected active human effort per completed parent output—such as one invoice, claim, ticket, or schedule. For each subtask, expected effort is `expected_occurrences_per_parent_output × active_effort_per_occurrence`. W0 and W1 are baseline and post-AI human effort on that same parent-output basis. This is distinct from resource capacity, staffing, and workflow throughput; those are downstream concerns.
+AI doesn't just eliminate work. It also creates work. Some activities disappear, others remain, and new ones emerge as humans interact with AI and verify its outputs. **Gross automation is not net substitution.**
 
-> [!NOTE]
-> **Built-in LLM providers:** **OpenAI, DeepSeek, and Google Gemini.** These are the three bundled integrations; custom providers can implement the public provider interfaces. Deterministic accounting works without an LLM.
+Consider an invoice review that requires 14 minutes of human effort. AI eliminates 7 minutes of work but introduces 3 minutes of interaction and verification. The net reduction in human effort is 28.6%, not 50% — a theoretical productivity multiplier of 1.40×. Whether this translates into higher throughput depends on where the bottlenecks are.
 
-The primary estimation workflow is:
+## What Task Transmorph Does
 
-```text
-decompose_task() → TaskDecomposition → estimate_transformation() → TransformationDecompositionResult
-```
+Task Transmorph is an open-source, host-neutral Python library that models AI-induced changes in human work from the bottom up. It combines LLM-assisted semantic analysis with deterministic computation to:
 
-Normalized estimates are comparative planning signals. They are not measured hours, capacity, or validated productivity improvements.
+- Decompose tasks into operational subtasks and allocate baseline human effort.
+- Identify retained and removed work, and estimate new AI interaction and verification activities.
+- Quantify net substitution and augmentation potential on a consistent basis.
+
+The result is a validated `TransformationDecompositionResult` containing transformation facts, assumptions, provenance, and canonical W0/W1 impact metrics.
+
+**Built-in providers:** OpenAI, Google Gemini, and DeepSeek. Custom providers can implement the public interfaces. Deterministic accounting requires no LLM.
+
+## Contents
+
+- [How It Works](#how-it-works)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+- [Accounting Model](#accounting-model)
+- [Two Usage Modes](#two-usage-modes)
+- [API Overview](#api-overview)
+- [API Data Structures](#api-data-structures)
+- [Providers and Configuration](#providers-and-configuration)
+- [Architecture and Ownership Boundaries](#architecture-and-ownership-boundaries)
+- [Validation, Tracing, and Development](#validation-tracing-and-development)
 
 ## How It Works
 
-### High Level
+### Estimation workflow
 
 ```mermaid
 flowchart TD
@@ -44,15 +59,69 @@ flowchart TD
     class C,E,F,G computed
 ```
 
-Blue stages use an LLM provider to propose semantic facts, including effort estimates; green stages represent Python validation, normalization/allocation, or accounting. The estimates themselves are not deterministic merely because they are provider output. Gross removed work is counted against the baseline, **not** added to post-AI effort. Only retained work plus added interaction/verification work contributes to W1. The transformation consumes the frozen baseline; it does not regenerate the task decomposition.
+Blue stages use an LLM provider to propose semantic facts and effort estimates. Green stages represent Python validation, allocation, or accounting. Provider estimates are not deterministic; the calculations performed on validated inputs are. The transformation consumes the frozen baseline without regenerating it.
 
-### Illustrative supplier-invoice numbers
+### Unit of analysis
 
-For one completed invoice review, an illustrative output-anchored calculation is `W0 = 14 min/invoice`, `W1 = 10 min/invoice`, net substitution `= 28.6%`, and augmentation multiplier `= 1.40×`. These are illustrative values, not actual API results. See the [Supplier Invoice Transformation Example](examples/supplier_invoice_transformation.md) for the detailed allocation, classifications, and calculations.
+The model is anchored to expected active human effort per completed parent output (one invoice, claim, ticket, or schedule). For each subtask:
 
-## Provider-Assisted Quick Start (Normalized Estimation)
+```text
+expected_effort = expected_occurrences_per_parent_output × active_effort_per_occurrence
+```
 
-Install the OpenAI integration (`python -m pip install "task-transmorph[openai]"`) and set `OPENAI_API_KEY` before running this example. It makes live LLM calls. Replace `"openai"` with `"deepseek"` or `"gemini"` after installing the corresponding extra and configuring its API key.
+Baseline effort (W0) and post-AI effort (W1) use the same output basis. Normalized estimates are comparative planning signals, not measured hours, capacity, or validated productivity improvements.
+
+### Worked example: supplier invoice
+
+| Human effort per invoice | Before AI | After AI |
+| --- | ---: | ---: |
+| Retained work | 7 min | 7 min |
+| Removed work | 7 min | — |
+| Added interaction and verification | — | 3 min |
+| **Total human effort** | **14 min** | **10 min** |
+
+| Impact metric | Value |
+| --- | ---: |
+| Gross removed work ratio | 50% |
+| Added human work (relative to baseline) | 21.4% |
+| Net substitution ratio | **28.6%** |
+| Net augmentation multiplier | **1.40×** |
+
+These are illustrative values, not actual API results. See the [supplier invoice transformation example](examples/supplier_invoice_transformation.md) for detailed allocations, classifications, and calculations.
+
+## Installation
+
+Task Transmorph supports Python 3.10 and newer.
+
+```bash
+python -m pip install task-transmorph
+# or in a uv project:
+uv add task-transmorph
+```
+
+Provider SDKs are optional. Install the extra for the provider you intend to use (or `providers` for all three):
+
+```bash
+python -m pip install 'task-transmorph[openai]'
+python -m pip install 'task-transmorph[gemini]'
+python -m pip install 'task-transmorph[deepseek]'
+python -m pip install 'task-transmorph[providers]'
+```
+
+For development from a checkout:
+
+```bash
+python -m pip install -e .
+uv build
+# or:
+python -m build
+```
+
+The deterministic contracts, allocation utility, and accounting functions do not require a provider SDK or an LLM call.
+
+## Quick Start
+
+The primary workflow is `decompose_task()` → `TaskDecomposition` → `estimate_transformation()` → `TransformationDecompositionResult`. Install the OpenAI integration and set `OPENAI_API_KEY` before running it. It makes live LLM calls. Replace `"openai"` with `"deepseek"` or `"gemini"` after installing the corresponding extra and configuring its API key.
 
 ```python
 from task_transmorph import (
@@ -108,132 +177,105 @@ if result.activity_effort_estimation:
 
 In normalized mode, `accounting.w0` is exactly `1` and `accounting.w1` is the comparable post-transformation effort. Use the normalized ratio fields rather than interpreting W0/W1 as hours or capacity. Absolute quantity fields such as `accounting.baseline_human_effort`, `accounting.net_human_effort`, and `accounting.added_human_work` are `None` in this mode. Automatic provider-assisted estimation of missing absolute effort quantities is a future enhancement, not current behavior.
 
-## Installation
+## Accounting Model
 
-Task Transmorph supports Python 3.10 and newer.
+The accounting domain in `src/task_transmorph/domain/accounting.py` is the sole mathematical authority. W0 is baseline human effort per completed parent output; W1 is post-AI human effort per completed parent output:
 
-```bash
-python -m pip install task-transmorph
-# or in a uv project:
-uv add task-transmorph
+```text
+W0 = retained_human_work + gross_removed_work
+added_human_work = ai_interaction_work + ai_verification_work
+W1 = retained_human_work + added_human_work
+net_substitution_ratio = 1 - (W1 / W0)
+net_augmentation_multiplier = W0 / W1
 ```
 
-Provider SDKs are optional. Install the extra for the provider you intend to use (or `providers` for all three):
+`baseline_human_effort` is W0, not another component to add. Retained work is baseline human work remaining after the transformation. Gross removed work is baseline human work eliminated by the transformation, before support work. Added work is new AI interaction and verification effort. Therefore gross removal is not net substitution: added work can reduce, erase, or exceed the gross reduction. Negative net substitution represents degradation; derived values are not clamped. The augmentation multiplier is a theoretical effort-productivity multiplier for comparable parent outputs—not measured workflow throughput—and is undefined when W1 is zero, represented as `None`.
 
-```bash
-python -m pip install 'task-transmorph[openai]'
-python -m pip install 'task-transmorph[gemini]'
-python -m pip install 'task-transmorph[deepseek]'
-python -m pip install 'task-transmorph[providers]'
+Absolute accounting preserves explicit effort units and time bases. Normalized accounting fixes `W0 = 1.0` and exposes ratios for comparative estimation. Do not mix units, time bases, ratio denominators, or normalization bases. See the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md) for support ratio bases, conversions, tolerances, and zero-denominator behavior.
+
+## Two Usage Modes
+
+### Current provider-assisted estimation
+
+Use `decompose_task()` followed by `estimate_transformation()` when the host has a reusable task baseline but does not have host-supplied accounting inputs. The provider proposes semantic classifications and support-work estimates. The application maps the completed baseline's canonical relative weights onto a 100-unit comparison baseline, normalizes accounting to `W0 = 1.0`, and computes W1 and all ratios deterministically.
+
+This mode is intentionally comparative. A 100-unit baseline is not hours, throughput, staffing demand, or proof of an improvement. Bottom-up expected effort is the allocation source; provider-supplied `relative_effort_weight` values are non-authoritative and do not override the deterministic allocation derived from those products.
+
+### Host-supplied accounting
+
+Use `decompose_transformation()` when the host supplies the accounting basis. The quantities need not be measured observations; they may be planning estimates, provided they are explicit, compatible, and internally reconciled. The request can carry `AbsoluteEffortInput` with explicit units and time basis:
+
+```python
+from task_transmorph import (
+    AbsoluteEffortInput,
+    EffortQuantity,
+    EffortUnit,
+    TimeBasis,
+    TransformationDecompositionRequest,
+    decompose_transformation,
+)
+
+accounting_input = AbsoluteEffortInput(
+    baseline_human_effort=EffortQuantity(
+        value=14, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
+    ),
+    retained_human_work=EffortQuantity(
+        value=7, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
+    ),
+    gross_removed_work=EffortQuantity(
+        value=7, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
+    ),
+)
+
+request = TransformationDecompositionRequest(
+    task_decomposition=baseline,
+    transformation_context={"goal": "Draft invoice checks while retaining approval"},
+    accounting_input=accounting_input,
+)
+absolute_result = decompose_transformation(request, provider="openai")
+print(absolute_result.accounting.baseline_human_effort)
+print(absolute_result.accounting.net_human_effort)
+print(absolute_result.accounting.added_human_work)
 ```
 
-For development from a checkout:
+`NormalizedAccountingInput` is the strict alternative when the host supplies baseline-relative retained and gross-removed ratios. In the absolute example above, the accounting basis is `14 min/invoice` baseline effort, `7 min/invoice` retained work, and `7 min/invoice` gross removed work. When `support_work` is omitted, the application resolves added support work from validated activity estimates; supplying `support_work` makes the host's values authoritative. This does not estimate missing baseline effort. Providers do not supply canonical W0, W1, substitution, augmentation, or effect values.
 
-```bash
-python -m pip install -e .
-uv build
-# or:
-python -m build
-```
-
-The deterministic contracts, allocation utility, and accounting functions do not require a provider SDK or an LLM call.
+Added-work estimates use the `AI_INTERACTION` and `AI_VERIFICATION` categories. Each modeled added-work row is causally linked to one or more original `REMOVE` subtasks, while its effort reference may be a retained or removed baseline subtask or a compatible external reference. A valid transformation may have no added-work rows.
 
 ## API Overview
 
 The four public application entry points map to the canonical flow:
 
-- `decompose_task(request, provider, *, evaluator=None, model=None, max_output_tokens=None)` creates a reusable `TaskDecomposition`. It validates provider-generated operational subtasks and complete bottom-up effort estimates, derives relative allocation weights from expected effort per parent output, and normalizes those weights to `W0 = 1.0` (or materializes compatible absolute allocations when a baseline effort is supplied).
-- `estimate_transformation(task_decomposition, provider, *, evaluator=None, task_context=None, transformation_context=None, model=None, max_output_tokens=None, request_id=None)` is the provider-assisted estimation workflow. It consumes the existing baseline, preserves host-supplied baseline context separately from transformation context, derives normalized RETAIN/REMOVE work from provider classifications, estimates added human support work, and returns deterministic comparative accounting with `W0 = 1.0`; it does not produce host-calibrated absolute effort quantities.
-- `decompose_transformation(request, provider, *, evaluator=None, model=None, max_output_tokens=None)` is the strict transformation operation. Its `TransformationDecompositionRequest` must contain an existing baseline and explicit `AbsoluteEffortInput` or `NormalizedAccountingInput`; it never regenerates the baseline.
-- `decompose(request, provider, *, transformation_context, accounting_input, model=None, max_output_tokens=None)` is convenience composition: it runs `decompose_task()` and then `decompose_transformation()` in one call. It is useful when the host already owns accounting inputs, but it is not the default estimation workflow.
+### `decompose_task()`
+
+```python
+decompose_task(request, provider, *, evaluator=None, model=None, max_output_tokens=None)
+```
+
+Creates a reusable `TaskDecomposition`. It validates provider-generated operational subtasks and complete bottom-up effort estimates, derives relative allocation weights from expected effort per parent output, and normalizes those weights to `W0 = 1.0` (or materializes compatible absolute allocations when a baseline effort is supplied).
+### `estimate_transformation()`
+
+```python
+estimate_transformation(task_decomposition, provider, *, evaluator=None, task_context=None, transformation_context=None, model=None, max_output_tokens=None, request_id=None)
+```
+
+The provider-assisted estimation workflow. It consumes the existing baseline, preserves host-supplied baseline context separately from transformation context, derives normalized RETAIN/REMOVE work from provider classifications, estimates added human support work, and returns deterministic comparative accounting with `W0 = 1.0`; it does not produce host-calibrated absolute effort quantities.
+### `decompose_transformation()`
+
+```python
+decompose_transformation(request, provider, *, evaluator=None, model=None, max_output_tokens=None)
+```
+
+The strict transformation operation. Its `TransformationDecompositionRequest` must contain an existing baseline and explicit `AbsoluteEffortInput` or `NormalizedAccountingInput`; it never regenerates the baseline.
+### `decompose()`
+
+```python
+decompose(request, provider, *, transformation_context, accounting_input, model=None, max_output_tokens=None)
+```
+
+Convenience composition: it runs `decompose_task()` and then `decompose_transformation()` in one call. It is useful when the host already owns accounting inputs, but it is not the default estimation workflow.
 
 `provider` can be a constructed provider object or the built-in name `"openai"`, `"gemini"`, or `"deepseek"`. A named provider can receive a per-call `model` and `max_output_tokens` override. Import protocols from `task_transmorph.interfaces` when implementing a custom provider.
-
-## Code and File Structure
-
-The installable package lives under `src/task_transmorph/`. The directories follow the path of a request: 
-* `application/` coordinates the workflow
-* `contracts/` defines the shared data vocabulary 
-* `providers/` proposes semantic facts through LLM integrations 
-* `validation/` checks those untrusted proposals 
-* `domain/` performs the deterministic allocation and W0/W1 accounting 
-* `evaluation/` defines semantic-review contracts and rubrics
-* `interfaces/` defines the protocols for custom providers and evaluators.
-
-In practical terms, start in `application/` to understand what the library does end to end. 
-
-Read `contracts/` when you need to know the shape or meaning of an input or result; read `providers/` when you need to change an integration or prompt; and read `domain/` when you need to verify a number. 
-
-The root modules provide cross-cutting support: `errors.py` defines shared exceptions, `catalog.py` describes available provider models, and `tracing.py` provides opt-in request tracing.
-
-Outside the package, `examples/` shows runnable workflows, `tests/` contains credential-free regression coverage, and `docs/` records the deeper contracts and invariants. `benchmarks/` is reserved for benchmark and replay work rather than the core runtime path.
-
-```
-task_transmorph
-├── application
-│   ├── __init__.py
-│   ├── _provider_stage.py
-│   ├── _semantic_evaluation.py
-│   ├── activity_effort_estimation.py
-│   ├── normalized_estimation.py
-│   ├── provider_factory.py
-│   ├── provider_service.py
-│   ├── README.md
-│   ├── staged_pipeline.py
-│   ├── task_decomposition.py
-│   └── transformation_decomposition.py
-├── contracts
-│   ├── __init__.py
-│   ├── accounting.py
-│   ├── decomposition.py
-│   ├── effort.py
-│   ├── provenance.py
-│   ├── provider.py
-│   ├── README.md
-│   └── stages.py
-├── domain
-│   ├── __init__.py
-│   ├── accounting.py
-│   ├── allocation.py
-│   └── README.md
-├── evaluation
-│   ├── __init__.py
-│   ├── contracts.py
-│   ├── README.md
-│   └── rubric.py
-├── interfaces
-│   ├── __init__.py
-│   ├── provider.py
-│   ├── README.md
-│   └── semantic_evaluator.py
-├── providers
-│   ├── __init__.py
-│   ├── _semantic.py
-│   ├── _shared.py
-│   ├── deepseek.py
-│   ├── gemini.py
-│   ├── openai.py
-│   ├── prompts.py
-│   └── README.md
-├── validation
-│   ├── __init__.py
-│   ├── README.md
-│   └── stages.py
-├── __init__.py
-├── catalog.py
-├── errors.py
-└── tracing.py
-```
-
-### Where to look
-
-- `application/` contains the public workflow entry points and stage orchestration. Start with `task_decomposition.py`, `transformation_decomposition.py`, or `normalized_estimation.py` when following an end-to-end request.
-- `contracts/` contains the provider-neutral Pydantic models: task decompositions, transformation stages, effort quantities, accounting inputs, and provenance.
-- `domain/` is the small, pure-math core. `allocation.py` derives normalized baseline shares, while `accounting.py` is the sole authority for W0/W1 and the related ratios and effect classification.
-- `interfaces/` defines the protocols custom providers and semantic evaluators implement; `providers/` contains the bundled OpenAI, Gemini, and DeepSeek adapters and their prompts.
-- `validation/` checks identity, coverage, dependencies, units, and stage relationships before downstream processing. `evaluation/` contains the provider-neutral semantic evaluation contracts and rubrics.
-
-The surrounding repository has a few complementary locations: `examples/` contains runnable workflows and worked explanations, `tests/` contains the credential-free regression suite, `docs/` holds the deeper contracts and invariant audits, and `benchmarks/` is reserved for benchmark and replay workflows. The `README.md` files inside the package directories provide the next level of detail without turning this overview into a module reference.
 
 ## API Data Structures
 
@@ -299,38 +341,6 @@ TransformationDecompositionRequest
         └── support_work: SupportWorkInputs | None
 ```
 
-These are partial constructor shapes for orientation:
-
-```python
-TaskDecompositionRequest(
-    task=TaskReference(
-        task_name="Review a supplier invoice",
-        task_description="Validate and approve an invoice.",
-    ),
-    task_context={"domain": "accounts_payable"},
-)
-```
-
-```python
-AbsoluteEffortInput(
-    baseline_human_effort=EffortQuantity(
-        value=14,
-        unit=EffortUnit.MINUTES,
-        time_basis=TimeBasis.PER_OPERATION,
-    ),
-    retained_human_work=EffortQuantity(
-        value=7,
-        unit=EffortUnit.MINUTES,
-        time_basis=TimeBasis.PER_OPERATION,
-    ),
-    gross_removed_work=EffortQuantity(
-        value=7,
-        unit=EffortUnit.MINUTES,
-        time_basis=TimeBasis.PER_OPERATION,
-    ),
-)
-```
-
 Common result access looks like this:
 
 ```python
@@ -345,71 +355,6 @@ result.estimation_assumptions
 ```
 
 In normalized estimation, `w0` is `1.0` and the accounting ratio fields are the meaningful comparative outputs. In absolute accounting, the corresponding `EffortQuantity` fields—such as `baseline_human_effort`, `net_human_effort`, and `added_human_work`—are populated when the accounting input and resolved support work use compatible units and time bases.
-
-## Two Usage Modes
-
-### Current provider-assisted estimation
-
-Use `decompose_task()` followed by `estimate_transformation()` when the host has a reusable task baseline but does not have host-supplied accounting inputs. The provider proposes semantic classifications and support-work estimates. The application maps the completed baseline's canonical relative weights onto a 100-unit comparison baseline, normalizes accounting to `W0 = 1.0`, and computes W1 and all ratios deterministically.
-
-This mode is intentionally comparative. A 100-unit baseline is not hours, throughput, staffing demand, or proof of an improvement. Bottom-up expected effort is the allocation source; provider-supplied `relative_effort_weight` values are non-authoritative and do not override the deterministic allocation derived from those products.
-
-### Host-supplied accounting
-
-Use `decompose_transformation()` when the host supplies the accounting basis. The quantities need not be measured observations; they may be planning estimates, provided they are explicit, compatible, and internally reconciled. The request can carry `AbsoluteEffortInput` with explicit units and time basis:
-
-```python
-from task_transmorph import (
-    AbsoluteEffortInput,
-    EffortQuantity,
-    EffortUnit,
-    TimeBasis,
-    TransformationDecompositionRequest,
-    decompose_transformation,
-)
-
-accounting_input = AbsoluteEffortInput(
-    baseline_human_effort=EffortQuantity(
-        value=14, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
-    ),
-    retained_human_work=EffortQuantity(
-        value=7, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
-    ),
-    gross_removed_work=EffortQuantity(
-        value=7, unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION
-    ),
-)
-
-request = TransformationDecompositionRequest(
-    task_decomposition=baseline,
-    transformation_context={"goal": "Draft invoice checks while retaining approval"},
-    accounting_input=accounting_input,
-)
-absolute_result = decompose_transformation(request, provider="openai")
-print(absolute_result.accounting.baseline_human_effort)
-print(absolute_result.accounting.net_human_effort)
-print(absolute_result.accounting.added_human_work)
-```
-
-`NormalizedAccountingInput` is the strict alternative when the host supplies baseline-relative retained and gross-removed ratios. In the absolute example above, the accounting basis is `14 min/invoice` baseline effort, `7 min/invoice` retained work, and `7 min/invoice` gross removed work. When `support_work` is omitted, the application resolves added support work from validated activity estimates; supplying `support_work` makes the host's values authoritative. This does not estimate missing baseline effort. Providers do not supply canonical W0, W1, substitution, augmentation, or effect values.
-
-Added-work estimates use the `AI_INTERACTION` and `AI_VERIFICATION` categories. Each modeled added-work row is causally linked to one or more original `REMOVE` subtasks, while its effort reference may be a retained or removed baseline subtask or a compatible external reference. A valid transformation may have no added-work rows.
-
-## Accounting Model
-
-The accounting domain in `src/task_transmorph/domain/accounting.py` is the sole mathematical authority. W0 is baseline human effort per completed parent output; W1 is post-AI human effort per completed parent output:
-
-```text
-W0 = retained_human_work + gross_removed_work
-added_human_work = ai_interaction_work + ai_verification_work
-W1 = retained_human_work + added_human_work
-net_substitution_ratio = 1 - (W1 / W0)
-net_augmentation_multiplier = W0 / W1
-```
-
-`baseline_human_effort` is W0, not another component to add. Retained work is baseline human work remaining after the transformation. Gross removed work is baseline human work eliminated by the transformation, before support work. Added work is new AI interaction and verification effort. Therefore gross removal is not net substitution: added work can reduce, erase, or exceed the gross reduction. Negative net substitution represents degradation; derived values are not clamped. The augmentation multiplier is a theoretical effort-productivity multiplier for comparable parent outputs—not measured workflow throughput—and is undefined when W1 is zero, represented as `None`.
-
-Absolute accounting preserves explicit effort units and time bases. Normalized accounting fixes `W0 = 1.0` and exposes ratios for comparative estimation. Do not mix units, time bases, ratio denominators, or normalization bases. See the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md) for support ratio bases, conversions, tolerances, and zero-denominator behavior.
 
 ## Providers and Configuration
 
@@ -430,6 +375,96 @@ DecompositionProvider
 OpenAI, Gemini, and DeepSeek adapters can implement both capabilities. Provider output is untrusted and is validated at each stage before the next stage runs. Core imports do not eagerly require optional provider SDKs.
 
 Configure the relevant credential in the environment (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `DEEPSEEK_API_KEY`) or inject credentials through the provider-specific configuration object. The [supplier invoice example](examples/supplier_invoice_transformation.py) shows the end-to-end provider-assisted path and requires credentials when executed. No live or paid provider call is needed for ordinary tests.
+
+## Architecture and Ownership Boundaries
+
+Task decomposition owns operational subtasks and baseline effort allocation. Transformation decomposition owns RETAIN/REMOVE classification and added/support human work. The accounting domain owns deterministic W0/W1 mathematics. `decompose()` only composes the two application operations.
+
+The library does not own workflow execution, throughput or capacity computation, scenarios, simulation, Monte Carlo, grid search, workforce planning, or alternative-scenario management. Hosts and downstream systems own those concerns.
+
+### Package structure
+
+The installable package lives under `src/task_transmorph/`.
+
+| Directory | Responsibility |
+| --- | --- |
+| `application/` | Public entry points and stage orchestration |
+| `contracts/` | Provider-neutral Pydantic models for decomposition, effort, accounting, and provenance |
+| `domain/` | Deterministic allocation (`allocation.py`) and impact accounting (`accounting.py`) |
+| `providers/` | Bundled LLM adapters and prompts |
+| `validation/` | Identity, coverage, dependencies, units, and stage relationships |
+| `evaluation/` | Semantic evaluation contracts and rubrics |
+| `interfaces/` | Custom provider and evaluator protocols |
+
+Start in `application/` to follow an end-to-end request, `contracts/` to understand inputs and results, `providers/` to change an integration, or `domain/` to verify a number.
+
+The root modules provide shared exceptions (`errors.py`), model catalog information (`catalog.py`), and opt-in tracing (`tracing.py`). Outside the package, `examples/` contains runnable workflows, `tests/` contains credential-free regression coverage, `docs/` contains reference material and invariant audits, and `benchmarks/` is reserved for benchmark and replay work.
+
+<details>
+<summary>Full package structure</summary>
+
+```text
+task_transmorph
+├── application
+│   ├── __init__.py
+│   ├── _provider_stage.py
+│   ├── _semantic_evaluation.py
+│   ├── activity_effort_estimation.py
+│   ├── normalized_estimation.py
+│   ├── provider_factory.py
+│   ├── provider_service.py
+│   ├── README.md
+│   ├── staged_pipeline.py
+│   ├── task_decomposition.py
+│   └── transformation_decomposition.py
+├── contracts
+│   ├── __init__.py
+│   ├── accounting.py
+│   ├── decomposition.py
+│   ├── effort.py
+│   ├── provenance.py
+│   ├── provider.py
+│   ├── README.md
+│   └── stages.py
+├── domain
+│   ├── __init__.py
+│   ├── accounting.py
+│   ├── allocation.py
+│   └── README.md
+├── evaluation
+│   ├── __init__.py
+│   ├── contracts.py
+│   ├── README.md
+│   └── rubric.py
+├── interfaces
+│   ├── __init__.py
+│   ├── provider.py
+│   ├── README.md
+│   └── semantic_evaluator.py
+├── providers
+│   ├── __init__.py
+│   ├── _semantic.py
+│   ├── _shared.py
+│   ├── deepseek.py
+│   ├── gemini.py
+│   ├── openai.py
+│   ├── prompts.py
+│   └── README.md
+├── validation
+│   ├── __init__.py
+│   ├── README.md
+│   └── stages.py
+├── __init__.py
+├── catalog.py
+├── errors.py
+└── tracing.py
+```
+
+</details>
+
+### Further reading
+
+For the detailed contracts and weighting semantics, see the [decomposition model reference](docs/reference/DECOMPOSITION_MODEL.md), the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md), the [baseline effort weighting audit](docs/audits/baseline-effort-weighting.md), and the [documentation index](docs/README.md). The repository's [AGENTS.md](AGENTS.md) records maintenance constraints.
 
 ## Validation, Tracing, and Development
 
@@ -465,12 +500,6 @@ python -m compileall -q src
 git diff --check
 ```
 
-## Architecture and Ownership Boundaries
-
-Task decomposition owns operational subtasks and baseline effort allocation. Transformation decomposition owns RETAIN/REMOVE classification and added/support human work. The accounting domain owns deterministic W0/W1 mathematics. `decompose()` only composes the two application operations.
-
-The library does not own workflow execution, throughput or capacity computation, scenarios, simulation, Monte Carlo, grid search, workforce planning, or alternative-scenario management. Hosts and downstream systems own those concerns.
-
-For the detailed contracts and weighting semantics, see the [decomposition model reference](docs/reference/DECOMPOSITION_MODEL.md), the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md), the [baseline effort weighting audit](docs/audits/baseline-effort-weighting.md), and the [documentation index](docs/README.md). The repository's [AGENTS.md](AGENTS.md) records maintenance constraints.
+## License
 
 Task Transmorph is distributed under the [MIT License](LICENSE).

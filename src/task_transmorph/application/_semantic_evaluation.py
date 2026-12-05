@@ -33,10 +33,14 @@ def execute_semantic_evaluation(
         raise
     except Exception as exc:
         tracer.emit(
-            "evaluator.exception",
+            "llm.exception",
             stage=stage,
             attempt=attempt,
-            data={"exception_type": type(exc).__name__, "message": str(exc)},
+            data={
+                "result": "failure",
+                "exception_type": type(exc).__name__,
+                "message": str(exc),
+            },
         )
         raise ProviderExecutionError(f"{execution_error}: {exc}") from exc
 

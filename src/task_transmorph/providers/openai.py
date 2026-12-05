@@ -92,7 +92,6 @@ def _semantic_parse_diagnostics(exc: BaseException) -> dict[str, Any]:
     if callable(errors):
         try:
             inspect(errors())
-        # pylint: disable-next=broad-exception-caught
         except Exception as diagnostic_error:  # noqa: BLE001
             diagnostics["diagnostic_error_type"] = type(diagnostic_error).__name__
     if decisions:
@@ -123,7 +122,6 @@ def _semantic_parse_diagnostics(exc: BaseException) -> dict[str, Any]:
 
 def _strict_text_format(schema) -> dict[str, Any]:
     """Build the Responses API format using the optional SDK conversion."""
-    # pylint: disable-next=import-outside-toplevel,import-error
     from openai.lib._pydantic import to_strict_json_schema
 
     return {
@@ -262,9 +260,8 @@ def _response_refusal(response):
 
 
 # Configuration keeps provider-specific options together for one adapter.
-# pylint: disable-next=too-many-instance-attributes
 @dataclass(frozen=True)
-class OpenAIProviderConfig:  # pylint: disable=too-many-instance-attributes
+class OpenAIProviderConfig:
     """Non-secret OpenAI adapter settings plus optional injected credentials."""
 
     model: str = DEFAULT_OPENAI_MODEL
@@ -348,7 +345,6 @@ class OpenAIDecompositionProvider:
                     text_format=SemanticEvaluation,
                     max_output_tokens=output_tokens,
                 )
-        # pylint: disable-next=broad-exception-caught
         except Exception as exc:  # noqa: BLE001 - normalize vendor SDK failures
             self.tracer.exception(
                 invocation, exc, diagnostics=_semantic_parse_diagnostics(exc)
@@ -511,7 +507,6 @@ class OpenAIDecompositionProvider:
             schema=ActivityEffortEstimation,
         )
 
-    # pylint: disable-next=too-many-arguments
     def _structured_stage(
         self,
         *,
@@ -539,7 +534,6 @@ class OpenAIDecompositionProvider:
             payload=parsed,
         )
 
-    # pylint: disable-next=too-many-locals,too-many-statements
     def _parse_structured(self, *, stage, prompt, payload, schema):
         """Call the Responses API, then validate status, JSON, and schema."""
         messages: list[Any] = [
@@ -576,7 +570,6 @@ class OpenAIDecompositionProvider:
                     text={"format": text_format},
                     max_output_tokens=output_tokens,
                 )
-        # pylint: disable-next=broad-exception-caught
         except Exception as exc:  # noqa: BLE001 - normalize vendor SDK failures
             self.tracer.exception(invocation, exc)
             self.tracer.validation(
@@ -697,7 +690,6 @@ class OpenAIDecompositionProvider:
     def _build_client(self):
         """Build the OpenAI SDK client or raise a configuration error."""
         try:
-            # pylint: disable-next=import-outside-toplevel
             from openai import OpenAI
         except ImportError as exc:
             raise ProviderConfigurationError(

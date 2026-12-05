@@ -1,3 +1,5 @@
+from test_task_transformation_boundaries import operational
+
 from task_transmorph.application import provider_service
 from task_transmorph.contracts import (
     NormalizedAccountingInput,
@@ -5,7 +7,6 @@ from task_transmorph.contracts import (
     TaskDecompositionRequest,
     TaskReference,
 )
-from test_task_transformation_boundaries import operational
 
 
 class CompleteProvider:

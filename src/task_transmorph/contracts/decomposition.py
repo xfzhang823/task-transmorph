@@ -27,7 +27,5 @@ class TransformationRow(BaseModel):
 
     @field_validator("subtask_effort_weight", mode="before")
     @classmethod
-    def decimal_weight(
-        cls, value: Decimal | int | float | str | None
-    ) -> Decimal | None:
+    def decimal_weight(cls, value: Decimal | float | str | None) -> Decimal | None:
         return None if value is None else Decimal(str(value))

@@ -23,7 +23,7 @@ Reusable TaskDecomposition (frozen baseline)
    human-agent activities; application validates the stages
     |
     v
-Canonical accounting — domain/accounting
+Canonical accounting — domain/effort_accounting
    Baseline versus transformed effort and accounting impact
     |
     v
@@ -94,7 +94,7 @@ These checks establish **mathematical consistency**, not the accuracy of provide
 
 ## Architecture and module responsibilities
 
-Dependency direction: `application/` → `interfaces/` (behavioral protocols) and `contracts/` (data schemas). Concrete providers live in `providers/`; canonical accounting formulas live in `domain/accounting`.
+Dependency direction: `application/` → `interfaces/` (behavioral protocols) and `contracts/` (data schemas). Concrete providers live in `providers/`; canonical accounting formulas live in `domain/effort_accounting`.
 
 Two kinds of modules belong here:
 
@@ -129,7 +129,7 @@ Human-agent activities are **not** independently added to W1; their estimated ef
 
 ### `staged_pipeline.py` — validate the accounting handoff
 
-Internal `_run_staged_pipeline()` is a **boundary checker and dispatcher, not a calculator**. W0/W1, gross/net work, and effect calculations come from `domain/accounting`.
+Internal `_run_staged_pipeline()` is a **boundary checker and dispatcher, not a calculator**. W0/W1, gross/net work, and effect calculations come from `domain/effort_accounting`.
 
 1. `validate_stage_chain()` coerces dictionaries to typed models and checks stage consistency, including IDs, classifications, and dependencies.
 2. `_validate_effort_handoff()` requires explicit accounting inputs to agree with classified effort (the **must not invent effort** guard).

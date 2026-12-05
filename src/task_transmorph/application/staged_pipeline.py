@@ -3,7 +3,6 @@
 from decimal import Decimal
 
 from task_transmorph.contracts.accounting import CanonicalTransformationImpact
-from task_transmorph.contracts.decomposition import TransformationClassification
 from task_transmorph.contracts.effort import (
     AbsoluteEffortInput,
     NormalizedAccountingInput,
@@ -13,7 +12,11 @@ from task_transmorph.contracts.stages import (
     OperationalDecomposition,
     RetainRemoveClassification,
 )
-from task_transmorph.domain.effort_accounting import account_absolute, account_normalized
+from task_transmorph.domain.effort_accounting import (
+    account_absolute,
+    account_normalized,
+    aggregate_baseline_rows,
+)
 from task_transmorph.errors import (
     IncompatibleEffortUnitError,
     MissingAccountingInputError,
@@ -74,22 +77,7 @@ def _validate_effort_handoff(classification, accounting_input) -> None:
         _require_matching_units(
             item.effort for item in items if item.effort is not None
         )
-        retained = sum(
-            (
-                item.effort.value
-                for item in items
-                if item.classification is TransformationClassification.RETAIN
-            ),
-            Decimal(0),
-        )
-        removed = sum(
-            (
-                item.effort.value
-                for item in items
-                if item.classification is TransformationClassification.REMOVE
-            ),
-            Decimal(0),
-        )
+        retained, removed = aggregate_baseline_rows(items)
         if (
             retained != accounting_input.retained_human_work.value
             or removed != accounting_input.gross_removed_work.value
@@ -109,22 +97,7 @@ def _validate_effort_handoff(classification, accounting_input) -> None:
                 raise MissingAccountingInputError(
                     "classified effort must have a positive total for normalization"
                 )
-            retained = sum(
-                (
-                    item.effort.value
-                    for item in items
-                    if item.classification is TransformationClassification.RETAIN
-                ),
-                Decimal(0),
-            )
-            removed = sum(
-                (
-                    item.effort.value
-                    for item in items
-                    if item.classification is TransformationClassification.REMOVE
-                ),
-                Decimal(0),
-            )
+            retained, removed = aggregate_baseline_rows(items)
             if (
                 retained / total != accounting_input.retained_work_ratio
                 or removed / total != accounting_input.gross_removed_work_ratio
@@ -135,22 +108,7 @@ def _validate_effort_handoff(classification, accounting_input) -> None:
             return
         if not all(provided):
             return
-        retained = sum(
-            (
-                item.baseline_effort_ratio
-                for item in items
-                if item.classification is TransformationClassification.RETAIN
-            ),
-            Decimal(0),
-        )
-        removed = sum(
-            (
-                item.baseline_effort_ratio
-                for item in items
-                if item.classification is TransformationClassification.REMOVE
-            ),
-            Decimal(0),
-        )
+        retained, removed = aggregate_baseline_rows(items)
         if (
             retained != accounting_input.retained_work_ratio
             or removed != accounting_input.gross_removed_work_ratio

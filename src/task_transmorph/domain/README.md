@@ -4,7 +4,7 @@ Pure deterministic mathematics. This package is the sole authority for effort al
 
 Dependency direction: `domain/` → `contracts/` (typed inputs and the `CanonicalTransformationImpact` result) and `errors/`. It is imported by `application/` and by tests; `contracts/` never imports it.
 
-The public surface is five functions and one constant. There are no domain classes: inputs and outputs are the frozen Pydantic models from `task_transmorph.contracts`.
+The public surface is six functions and one constant. There are no domain classes: inputs and outputs are the frozen Pydantic models from `task_transmorph.contracts`.
 
 ## Module overview
 
@@ -31,13 +31,13 @@ effort weights ──► allocate_effort ──► per-subtask EffortQuantity
 
 ```text
  domain/
- ├── __init__.py     re-exports the five functions plus DEFAULT_TOLERANCE
- ├── allocation.py   allocate_effort() and the canonical tolerance constant
- └── accounting.py   account_absolute(), account_normalized(),
-                    classify_effect(), aggregate_baseline_rows()
+ ├── __init__.py     re-exports the six functions plus DEFAULT_TOLERANCE
+ ├── allocation.py   effort_product(), allocate_effort(), and the canonical tolerance constant
+ └── effort_accounting.py   account_absolute(), account_normalized(),
+                            classify_effect(), aggregate_baseline_rows()
 ```
 
-There are no subpackages. `accounting.py` imports `DEFAULT_TOLERANCE` from `allocation.py`; nothing else crosses between the two modules.
+There are no subpackages. `effort_accounting.py` imports `DEFAULT_TOLERANCE` from `allocation.py`; nothing else crosses between the two modules.
 
 ### `allocation.py`
 
@@ -50,9 +50,9 @@ There are no subpackages. `accounting.py` imports `DEFAULT_TOLERANCE` from `allo
 - The shares are reconciled back to the parent within `tolerance` before returning.
 - Only proportions matter: weights `{1, 3}` and `{20, 60}` produce the same shares for the same parent.
 
-`DEFAULT_TOLERANCE` is `Decimal("0.000000001")` (1e-9). It is defined here, imported by `accounting.py`, and re-exported from `task_transmorph.domain`. It is intentionally not part of the top-level `task_transmorph` surface; callers import it from `task_transmorph.domain`.
+`DEFAULT_TOLERANCE` is `Decimal("0.000000001")` (1e-9). It is defined here, imported by `effort_accounting.py`, and re-exported from `task_transmorph.domain`. It is intentionally not part of the top-level `task_transmorph` surface; callers import it from `task_transmorph.domain`.
 
-### `accounting.py`
+### `effort_accounting.py`
 
 The canonical relationships:
 
@@ -82,6 +82,10 @@ allocate_effort(
     *,
     tolerance: Decimal = DEFAULT_TOLERANCE,
 ) -> dict[str, EffortQuantity]
+
+effort_product(
+    estimate: BaselineSubtaskEffortEstimate,
+) -> EffortQuantity
 
 account_absolute(
     accounting: AbsoluteEffortInput,
@@ -136,7 +140,9 @@ The domain does not resolve inputs. In particular, `support_work` is nullable on
 ```python
 from task_transmorph import EffortQuantity, EffortUnit, TimeBasis, allocate_effort
 
-parent = EffortQuantity(value=100, unit=EffortUnit.EFFORT, time_basis=TimeBasis.PER_OPERATION)
+parent = EffortQuantity(
+    value=100, unit=EffortUnit.EFFORT, time_basis=TimeBasis.PER_OPERATION
+)
 shares = allocate_effort(parent, {"a": 1, "b": 3})
 
 assert shares["a"].value == 25
@@ -168,17 +174,33 @@ parent = EffortQuantity(value=100, unit=unit, time_basis=time_basis)
 shares = allocate_effort(parent, {"a": "0.50", "b": "0.30", "c": "0.20"})
 
 rows = [
-    TransformationRow(row_id="a", classification=TransformationClassification.RETAIN, effort=shares["a"]),
-    TransformationRow(row_id="b", classification=TransformationClassification.REMOVE, effort=shares["b"]),
-    TransformationRow(row_id="c", classification=TransformationClassification.RETAIN, effort=shares["c"]),
+    TransformationRow(
+        row_id="a",
+        classification=TransformationClassification.RETAIN,
+        effort=shares["a"],
+    ),
+    TransformationRow(
+        row_id="b",
+        classification=TransformationClassification.REMOVE,
+        effort=shares["b"],
+    ),
+    TransformationRow(
+        row_id="c",
+        classification=TransformationClassification.RETAIN,
+        effort=shares["c"],
+    ),
 ]
 retained, removed = aggregate_baseline_rows(rows)
 
 impact = account_absolute(
     AbsoluteEffortInput(
         baseline_human_effort=parent,
-        retained_human_work=EffortQuantity(value=retained, unit=unit, time_basis=time_basis),
-        gross_removed_work=EffortQuantity(value=removed, unit=unit, time_basis=time_basis),
+        retained_human_work=EffortQuantity(
+            value=retained, unit=unit, time_basis=time_basis
+        ),
+        gross_removed_work=EffortQuantity(
+            value=removed, unit=unit, time_basis=time_basis
+        ),
         support_work=SupportWorkInputs(
             ai_interaction=SupportWorkInput(
                 value=0, basis="absolute_effort", unit=unit, time_basis=time_basis
@@ -215,8 +237,12 @@ impact = account_normalized(
         retained_work_ratio=Decimal("0.60"),
         gross_removed_work_ratio=Decimal("0.40"),
         support_work=SupportWorkInputs(
-            ai_interaction=SupportWorkInput(value="0.08", basis="normalized_contribution"),
-            ai_verification=SupportWorkInput(value="0.06", basis="normalized_contribution"),
+            ai_interaction=SupportWorkInput(
+                value="0.08", basis="normalized_contribution"
+            ),
+            ai_verification=SupportWorkInput(
+                value="0.06", basis="normalized_contribution"
+            ),
         ),
     )
 )
@@ -249,7 +275,7 @@ assert classify_effect(Decimal("100"), Decimal("100.000000002")).value == "degra
                                  domain/
                  ┌─────────────────┴──────────────────┐
                  │                                    │
-          allocation.py  ── DEFAULT_TOLERANCE ──►  accounting.py
+          allocation.py  ── DEFAULT_TOLERANCE ──►  effort_accounting.py
        (weights → shares)                    (W0/W1, ratios, effect)
                  ▲                                    ▲
                  │                                    │

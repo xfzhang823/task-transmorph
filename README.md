@@ -106,6 +106,7 @@ python -m pip install 'task-transmorph[openai]'
 python -m pip install 'task-transmorph[gemini]'
 python -m pip install 'task-transmorph[deepseek]'
 python -m pip install 'task-transmorph[providers]'
+python -m pip install 'task-transmorph[notebooks]'
 ```
 
 For development from a checkout:
@@ -118,6 +119,10 @@ python -m build
 ```
 
 The deterministic contracts, allocation utility, and accounting functions do not require a provider SDK or an LLM call.
+
+The `notebooks` extra is optional and restores the Jupyter, widget, and pandas dependencies used by the two checked-in notebooks. Notebook outputs and checkpoints are intentionally not part of the repository.
+
+Ruff is the sole repository formatter and linter. Use `ruff format` for formatting and `ruff check` for linting; Black is not required.
 
 ## Quick Start
 
@@ -179,7 +184,7 @@ In normalized mode, `accounting.w0` is exactly `1` and `accounting.w1` is the co
 
 ## Accounting Model
 
-The accounting domain in `src/task_transmorph/domain/accounting.py` is the sole mathematical authority. W0 is baseline human effort per completed parent output; W1 is post-AI human effort per completed parent output:
+The accounting domain in `src/task_transmorph/domain/effort_accounting.py` is the sole mathematical authority. W0 is baseline human effort per completed parent output; W1 is post-AI human effort per completed parent output:
 
 ```text
 W0 = retained_human_work + gross_removed_work
@@ -382,21 +387,25 @@ Task decomposition owns operational subtasks and baseline effort allocation. Tra
 
 The library does not own workflow execution, throughput or capacity computation, scenarios, simulation, Monte Carlo, grid search, workforce planning, or alternative-scenario management. Hosts and downstream systems own those concerns.
 
-### Package structure
+### Source package structure
 
-The installable package lives under `src/task_transmorph/`.
+The installable package lives under `src/task_transmorph/`. The source tree is split by responsibility: application code coordinates the workflow, contracts define the provider-neutral data model, providers propose semantic facts, validation checks those proposals, and the domain package computes the deterministic accounting results.
 
 | Directory | Responsibility |
 | --- | --- |
 | `application/` | Public entry points and stage orchestration |
 | `contracts/` | Provider-neutral Pydantic models for decomposition, effort, accounting, and provenance |
-| `domain/` | Deterministic allocation (`allocation.py`) and impact accounting (`accounting.py`) |
+| `domain/` | Deterministic allocation (`allocation.py`) and impact accounting (`effort_accounting.py`) |
 | `providers/` | Bundled LLM adapters and prompts |
 | `validation/` | Identity, coverage, dependencies, units, and stage relationships |
 | `evaluation/` | Semantic evaluation contracts and rubrics |
 | `interfaces/` | Custom provider and evaluator protocols |
 
-Start in `application/` to follow an end-to-end request, `contracts/` to understand inputs and results, `providers/` to change an integration, or `domain/` to verify a number.
+Start in `application/` to follow an end-to-end request, `contracts/` to
+understand inputs and results, `providers/` to change an integration, or
+`domain/` to verify a number. `evaluation/` contains semantic-review
+contracts and rubrics; `interfaces/` contains the protocols implemented by
+custom providers and evaluators.
 
 The root modules provide shared exceptions (`errors.py`), model catalog information (`catalog.py`), and opt-in tracing (`tracing.py`). Outside the package, `examples/` contains runnable workflows, `tests/` contains credential-free regression coverage, `docs/` contains reference material and invariant audits, and `benchmarks/` is reserved for benchmark and replay work.
 
@@ -404,7 +413,7 @@ The root modules provide shared exceptions (`errors.py`), model catalog informat
 <summary>Full package structure</summary>
 
 ```text
-task_transmorph
+src/task_transmorph/
 ├── application
 │   ├── __init__.py
 │   ├── _provider_stage.py
@@ -428,8 +437,8 @@ task_transmorph
 │   └── stages.py
 ├── domain
 │   ├── __init__.py
-│   ├── accounting.py
 │   ├── allocation.py
+│   ├── effort_accounting.py
 │   └── README.md
 ├── evaluation
 │   ├── __init__.py
@@ -464,7 +473,7 @@ task_transmorph
 
 ### Further reading
 
-For the detailed contracts and weighting semantics, see the [decomposition model reference](docs/reference/DECOMPOSITION_MODEL.md), the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md), the [baseline effort weighting audit](docs/audits/baseline-effort-weighting.md), and the [documentation index](docs/README.md). The repository's [AGENTS.md](AGENTS.md) records maintenance constraints.
+For the detailed contracts and weighting semantics, see the [decomposition model reference](docs/reference/DECOMPOSITION_MODEL.md), the [accounting model reference](docs/reference/ACCOUNTING_MODEL.md), the [semantic evaluation reference](docs/reference/SEMANTIC_EVALUATION.md), and the [documentation index](docs/README.md). The repository's [AGENTS.md](AGENTS.md) records maintainer constraints.
 
 ## Validation, Tracing, and Development
 

@@ -1,7 +1,6 @@
 from decimal import Decimal
 
 import pytest
-
 from test_staged_pipeline import TASK
 
 from task_transmorph import (
@@ -52,7 +51,16 @@ def test_activity_operands_are_canonicalized_without_stored_products():
         ),
     )
     canonical = validate_activity_effort_estimation(
-        operational=type("Operational", (), {"task": TASK, "task_output_contract": TaskOutputContract(output_unit="one task", completion_boundary="done")})(),
+        operational=type(
+            "Operational",
+            (),
+            {
+                "task": TASK,
+                "task_output_contract": TaskOutputContract(
+                    output_unit="one task", completion_boundary="done"
+                ),
+            },
+        )(),
         activities=model,
         value=value,
     )
@@ -79,7 +87,16 @@ def test_activity_effort_requires_per_operation():
     )
     with pytest.raises(StageValidationError, match="per_operation"):
         validate_activity_effort_estimation(
-            operational=type("Operational", (), {"task": TASK, "task_output_contract": TaskOutputContract(output_unit="one task", completion_boundary="done")})(),
+            operational=type(
+                "Operational",
+                (),
+                {
+                    "task": TASK,
+                    "task_output_contract": TaskOutputContract(
+                        output_unit="one task", completion_boundary="done"
+                    ),
+                },
+            )(),
             activities=model,
             value=value,
         )

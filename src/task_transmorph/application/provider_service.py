@@ -16,7 +16,7 @@ from task_transmorph.contracts.provider import (
 from task_transmorph.contracts.stages import TransformationDecompositionResult
 from task_transmorph.errors import MissingAccountingInputError, ProviderOutputError
 from task_transmorph.interfaces.provider import DecompositionProvider
-from task_transmorph.tracing import TraceLogger, current_tracer
+from task_transmorph.tracing import resolve_tracer
 
 
 def decompose(
@@ -71,9 +71,7 @@ def decompose(
         raise ProviderOutputError(
             "provider does not implement the DecompositionProvider protocol"
         )
-    tracer = (
-        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
-    )
+    tracer = resolve_tracer(provider)
     with tracer.session(request.request_id):
         task = decompose_task(request, provider)
         return decompose_transformation(

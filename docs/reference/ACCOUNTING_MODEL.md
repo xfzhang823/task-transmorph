@@ -1,6 +1,6 @@
 # Canonical Accounting Model
 
-`src/task_transmorph/domain/accounting.py` is the sole deterministic
+`src/task_transmorph/domain/effort_accounting.py` is the sole deterministic
 authority for canonical effort accounting. This document defines the meaning
 of its inputs and outputs. Application orchestration prepares and validates the
 inputs; providers propose semantic facts but do not calculate authoritative
@@ -111,7 +111,7 @@ The canonical flow preserves these ownership boundaries:
    validates `RETAIN`/`REMOVE` classifications and added-work proposals.
 4. The application resolves added support work from host inputs or validated
    added-work estimates.
-5. `domain/accounting.py` validates the accounting handoff and computes W0, W1,
+5. `domain/effort_accounting.py` validates the accounting handoff and computes W0, W1,
    ratios, multiplier, and effect.
 
 The baseline is never regenerated during transformation decomposition. Providers

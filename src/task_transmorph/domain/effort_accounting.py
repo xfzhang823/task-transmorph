@@ -264,17 +264,25 @@ def aggregate_baseline_rows(
 ) -> tuple[Decimal, Decimal]:
     """Aggregate validated baseline rows into retained and gross-removed work.
 
-    The returned values are both portions of the original baseline.  Added
+    The returned values are both portions of the original baseline. Added
     support work is not represented by this helper and must not be included in
-    either total.
+    either total. Validated classified-subtask rows may also provide
+    ``baseline_effort_ratio`` instead of absolute ``effort``.
     """
     retained = Decimal(0)
     removed = Decimal(0)
     for row in rows:
-        if row.effort is None:
-            raise AccountingInvariantError(f"row {row.row_id!r} has no effort")
+        effort = getattr(row, "effort", None)
+        value = (
+            effort.value
+            if effort is not None
+            else getattr(row, "baseline_effort_ratio", None)
+        )
+        if value is None:
+            row_id = getattr(row, "row_id", getattr(row, "subtask_id", "<unknown>"))
+            raise AccountingInvariantError(f"row {row_id!r} has no effort")
         if row.classification is TransformationClassification.RETAIN:
-            retained += row.effort.value
+            retained += value
         else:
-            removed += row.effort.value
+            removed += value
     return retained, removed

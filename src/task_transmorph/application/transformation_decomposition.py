@@ -16,7 +16,7 @@ assembly step:
 Providers only supply semantic judgements. The numeric outcome is produced by
 deterministic code: a single resolved baseline effort is selected, support work is
 resolved, and all arithmetic is delegated to
-``task_transmorph.domain.accounting``. A semantic evaluation runs last as a
+``task_transmorph.domain.effort_accounting``. A semantic evaluation runs last as a
 diagnostic checkpoint; its findings never mutate the accounting result.
 
 The baseline is consumed, never regenerated. Transformation decomposition must
@@ -43,7 +43,6 @@ from task_transmorph.application.task_decomposition import (
     _allocate_baseline_from_operational,
 )
 from task_transmorph.contracts.accounting import AccountingMode
-from task_transmorph.contracts.decomposition import TransformationClassification
 from task_transmorph.contracts.effort import (
     AbsoluteEffortInput,
     EffortQuantity,
@@ -66,6 +65,8 @@ from task_transmorph.contracts.stages import (
     RetainRemoveClassification,
     TransformationDecompositionResult,
 )
+from task_transmorph.domain.allocation import allocate_effort, effort_product
+from task_transmorph.domain.effort_accounting import aggregate_baseline_rows
 from task_transmorph.errors import (
     IncompatibleEffortUnitError,
     MissingAccountingInputError,
@@ -80,7 +81,7 @@ from task_transmorph.evaluation.rubric import (
     TRANSFORMATION_SEMANTIC_EVALUATION_RUBRIC_VERSION,
 )
 from task_transmorph.interfaces.provider import TransformationDecompositionProvider
-from task_transmorph.tracing import TraceLogger, current_tracer
+from task_transmorph.tracing import resolve_tracer
 from task_transmorph.validation import (
     validate_activity_effort_estimation,
     validate_agentic_task_synthesis,
@@ -89,7 +90,6 @@ from task_transmorph.validation import (
     validate_retain_remove_classification,
     validate_task_decomposition_consistency,
 )
-from task_transmorph.validation.stages import effort_product
 
 
 def decompose_transformation(
@@ -157,9 +157,7 @@ def decompose_transformation(
             "provider does not implement the TransformationDecompositionProvider capability"
         )
     provider_name = provider_id(provider)
-    tracer = (
-        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
-    )
+    tracer = resolve_tracer(provider)
     with tracer.session(request.request_id):
         return _decompose_transformation(
             request, provider, provider_name, evaluator=evaluator
@@ -283,7 +281,7 @@ def _assemble_transformation_result(
     Support work is resolved from the activity model first, then the baseline
     baseline effort (``W0``) is chosen once and reused so that every downstream
     value shares a single unit and time basis. The arithmetic itself is
-    delegated to ``domain.accounting`` through the staged pipeline. Provenance
+    delegated to ``domain.effort_accounting`` through the staged pipeline. Provenance
     from the baseline and every provider stage is concatenated rather than
     reinterpreted. The semantic evaluation runs after accounting and is
     attached without changing any number.
@@ -448,16 +446,7 @@ def recompute_transformation(
     if accounting_mode is AccountingMode.ABSOLUTE:
         accounting_input = _apply_resolved_partition(allocation_input, classification)
     else:
-        retained = sum(
-            item.baseline_effort_ratio
-            for item in classification.classified_subtasks
-            if item.classification is TransformationClassification.RETAIN
-        )
-        removed = sum(
-            item.baseline_effort_ratio
-            for item in classification.classified_subtasks
-            if item.classification is TransformationClassification.REMOVE
-        )
+        retained, removed = aggregate_baseline_rows(classification.classified_subtasks)
         accounting_input = NormalizedAccountingInput(
             retained_work_ratio=retained,
             gross_removed_work_ratio=removed,
@@ -491,9 +480,7 @@ def _evaluate_transformation(request, result, provider, *, evaluator=None):
             "or use a provider with an evaluate() capability"
         )
 
-    tracer = (
-        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
-    )
+    tracer = resolve_tracer(provider)
     evaluation_request = TransformationSemanticEvaluationRequest(
         task=request.task_decomposition.operational_decomposition.task,
         task_context=request.task_context,
@@ -650,14 +637,7 @@ def _allocate_absolute_baseline_efforts(
         }
     if set(ratios) != set(allocations):
         return None
-    return {
-        subtask_id: EffortQuantity(
-            value=baseline.value * ratio,
-            unit=baseline.unit,
-            time_basis=baseline.time_basis,
-        )
-        for subtask_id, ratio in ratios.items()
-    }
+    return allocate_effort(baseline, ratios)
 
 
 def _bottom_up_effort_products(task_decomposition, target=None):
@@ -687,14 +667,7 @@ def _apply_resolved_partition(accounting_input, classification):
     items = classification.classified_subtasks
     if not items or any(item.effort is None for item in items):
         return accounting_input
-    retained = sum(
-        (item.effort.value for item in items if item.classification.value == "retain"),
-        0,
-    )
-    removed = sum(
-        (item.effort.value for item in items if item.classification.value == "remove"),
-        0,
-    )
+    retained, removed = aggregate_baseline_rows(items)
     return accounting_input.model_copy(
         update={
             "retained_human_work": EffortQuantity(

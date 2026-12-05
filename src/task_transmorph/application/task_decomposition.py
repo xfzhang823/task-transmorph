@@ -35,7 +35,7 @@ from task_transmorph.contracts.stages import (
     TaskDecomposition,
     TaskOutputContract,
 )
-from task_transmorph.domain.allocation import allocate_effort
+from task_transmorph.domain.allocation import allocate_effort, effort_product
 from task_transmorph.errors import (
     ProviderOutputError,
     ProviderSemanticValidationError,
@@ -48,8 +48,7 @@ from task_transmorph.evaluation.contracts import (
 )
 from task_transmorph.evaluation.rubric import SEMANTIC_EVALUATION_RUBRIC_VERSION
 from task_transmorph.interfaces.provider import TaskDecompositionProvider
-from task_transmorph.tracing import TraceLogger, current_tracer
-from task_transmorph.validation.stages import effort_product
+from task_transmorph.tracing import resolve_tracer
 
 
 def decompose_task(
@@ -109,9 +108,7 @@ def decompose_task(
             "provider does not implement the TaskDecompositionProvider capability"
         )
     provider_name = provider_id(provider)
-    tracer = (
-        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
-    )
+    tracer = resolve_tracer(provider)
     with tracer.session(request.request_id):
         response = call_stage(
             provider_name,
@@ -151,7 +148,7 @@ def _validate_or_repair_operational(
         provider response that produced it so provenance follows the winning
         attempt.
     """
-    tracer = current_tracer() or getattr(provider, "tracer", TraceLogger.from_env())
+    tracer = resolve_tracer(provider)
     operational = _prepare_operational(request, validate_operational_response(response))
     selected = _resolve_evaluator(provider, evaluator)
     evaluation = _evaluate(selected, request, operational, tracer=tracer)

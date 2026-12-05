@@ -34,13 +34,13 @@ def call_stage(provider_name, expected_stage, operation, stage_request):
         tracer = current_tracer()
         if tracer:
             tracer.emit(
-                "provider.exception",
+                "llm.exception",
                 provider=provider_name,
                 stage=expected_stage.value,
                 data={
+                    "result": "failure",
                     "exception_type": type(exc).__name__,
                     "message": str(exc),
-                    "cause": repr(exc.__cause__) if exc.__cause__ else None,
                 },
             )
         raise ProviderExecutionError(

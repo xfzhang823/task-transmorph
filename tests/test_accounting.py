@@ -23,12 +23,11 @@ from task_transmorph.errors import (
     ZeroBaselineError,
 )
 
-
 UNIT = EffortUnit.EFFORT
 PER_OPERATION = TimeBasis.PER_OPERATION
 
 
-def support(value: int | float | str, basis: RatioBasis, *, absolute: bool = False):
+def support(value: float | str, basis: RatioBasis, *, absolute: bool = False):
     kwargs = {"value": value, "basis": basis}
     if absolute:
         kwargs.update(unit=UNIT, time_basis=PER_OPERATION)
@@ -83,8 +82,8 @@ def normalized_input(
 def test_reference_absolute_case_has_distinct_gross_and_net_metrics():
     result = account_absolute(absolute_input())
 
-    assert result.w0 == Decimal("100")
-    assert result.w1 == Decimal("74")
+    assert result.w0 == Decimal(100)
+    assert result.w1 == Decimal(74)
     assert result.gross_removed_work_ratio == Decimal("0.4")
     assert result.added_human_work_ratio == Decimal("0.14")
     assert result.net_remaining_work_ratio == Decimal("0.74")
@@ -145,7 +144,7 @@ def test_degradation_is_unclamped():
     result = account_absolute(
         absolute_input(w0=100, retained=100, removed=0, support_values=(10, 15))
     )
-    assert result.w1 == Decimal("125")
+    assert result.w1 == Decimal(125)
     assert result.net_remaining_work_ratio == Decimal("1.25")
     assert result.net_substitution_ratio == Decimal("-0.25")
     assert result.net_augmentation_multiplier == Decimal("0.8")
@@ -188,7 +187,7 @@ def test_absolute_support_can_be_supplied_as_ratio_of_baseline():
             basis=RatioBasis.RATIO_OF_BASELINE_WORK,
         )
     )
-    assert result.added_human_work.value == Decimal("14")
+    assert result.added_human_work.value == Decimal(14)
 
 
 def test_invalid_balance_is_rejected():

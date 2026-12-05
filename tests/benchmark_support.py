@@ -75,19 +75,22 @@ def check_hard_validity(
             "baseline allocations do not cover exactly the operational subtasks"
         )
     if allocations and all(item.weight_ratio is not None for item in allocations):
-        total = sum((item.weight_ratio for item in allocations), Decimal("0"))
-        if abs(total - Decimal("1")) > TOLERANCE:
+        total = sum((item.weight_ratio for item in allocations), Decimal(0))
+        if abs(total - Decimal(1)) > TOLERANCE:
             errors.append("baseline weight ratios do not sum to one")
-    if allocations and all(item.effort is not None for item in allocations):
-        if sum((item.effort.value for item in allocations), Decimal("0")) <= 0:
-            errors.append("baseline effort allocation is not positive")
+    if (
+        allocations
+        and all(item.effort is not None for item in allocations)
+        and sum((item.effort.value for item in allocations), Decimal(0)) <= 0
+    ):
+        errors.append("baseline effort allocation is not positive")
 
     try:
         validate_stage_chain(
             task.operational_decomposition,
             result.retain_remove_classification,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - report every validity failure
         errors.append(f"stage validation failed: {exc}")
 
     accounting = result.accounting
@@ -137,7 +140,7 @@ def review_task_semantics(
         <= case.expected_task_count.max,
         "missing_expected_work_terms": missing,
         "duplicate_task_names": duplicate_names,
-        "weight_total": sum(weights, Decimal("0")) if weights else None,
+        "weight_total": sum(weights, Decimal(0)) if weights else None,
         "output_unit": contract.output_unit,
         "completion_boundary": contract.completion_boundary,
         "review_required": bool(missing or duplicate_names),
@@ -171,8 +174,8 @@ def review_transformation_semantics(
             if result.human_agent_activity_modeling
             else ()
         ),
-        "output_unit": task.operational_decomposition.task_output_contract.output_unit,
-        "completion_boundary": task.operational_decomposition.task_output_contract.completion_boundary,
+        "output_unit": result.task_decomposition.operational_decomposition.task_output_contract.output_unit,
+        "completion_boundary": result.task_decomposition.operational_decomposition.task_output_contract.completion_boundary,
         "missing_retain_signals": missing_retain_signals,
         "net_substitution": net_substitution,
         "net_substitution_in_broad_expected_range": expected_range.min
@@ -263,9 +266,7 @@ def render_review_artifact(
             if item.activity_id in estimates
             else ""
         )
-        lines.append(
-            f"| {item.category.value} | {item.description} | {amount} |"
-        )
+        lines.append(f"| {item.category.value} | {item.description} | {amount} |")
     accounting = result.accounting
     lines.extend(
         [

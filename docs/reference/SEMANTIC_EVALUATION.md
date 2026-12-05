@@ -1,6 +1,6 @@
 # Semantic evaluation
 
-This is the current reference for semantic evaluation in `task-transmorph`. Historical phase reports remain under `docs/semantic-evaluation/` and are not current API guidance.
+This is the current reference for semantic evaluation in `task-transmorph`.
 
 ## Responsibilities
 

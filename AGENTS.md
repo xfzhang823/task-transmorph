@@ -224,3 +224,13 @@ Read only references relevant to the affected subsystem.
 | Invariant audit | `docs/invariants/AUDIT.md` |
 | Behavioral coverage | `docs/invariants/BEHAVIORAL_COVERAGE_AUDIT.md` |
 | Documentation index | `docs/README.md` |
+
+## Local Development Environment
+
+- Preserve `.env`, `.env.*`, `.venv/`, local credentials, IDE settings, and machine-specific development configurations.
+- Preserve ignored and untracked local resources unless the user explicitly authorizes their removal. Publication cleanup targets tracked repository content; local workspace cleanup is a separate operation.
+- Never delete, overwrite, reset, relocate, or recreate protected local resources without explicit user approval. General cleanup or refactoring approval does not authorize these actions.
+- Never execute `git clean -fdx`, `git clean -fdX`, or equivalent destructive cleanup commands. Check deletion targets before running any recursive removal or cleanup command.
+- Use `uv` for dependency and virtual environment management. Reuse the existing `.venv/`; obtain explicit approval before any operation that would replace it.
+- Before and after cleanup, verify that `.env` and `.venv/` remain present, Git-ignored, and untracked. Check metadata only; report missing resources or protection failures without modifying them.
+- Never read, expose, stage, or commit local credentials. Preserve tracked configuration templates such as `.env.example`.

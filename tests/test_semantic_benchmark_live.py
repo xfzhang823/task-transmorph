@@ -3,27 +3,26 @@
 import os
 
 import pytest
-
-from task_transmorph import (
-    AbsoluteEffortInput,
-    EffortQuantity,
-    EffortUnit,
-    TaskDecompositionRequest,
-    TaskReference,
-    TimeBasis,
-    SupportWorkInput,
-    SupportWorkInputs,
-    decompose,
-)
-from task_transmorph.providers.deepseek import DeepSeekDecompositionProvider
-from task_transmorph.providers.gemini import GeminiDecompositionProvider
-from task_transmorph.providers.openai import OpenAIDecompositionProvider
-
 from benchmark_support import (
     check_hard_validity,
     load_benchmark_cases,
     render_review_artifact,
 )
+
+from task_transmorph import (
+    AbsoluteEffortInput,
+    EffortQuantity,
+    EffortUnit,
+    SupportWorkInput,
+    SupportWorkInputs,
+    TaskDecompositionRequest,
+    TaskReference,
+    TimeBasis,
+    decompose,
+)
+from task_transmorph.providers.deepseek import DeepSeekDecompositionProvider
+from task_transmorph.providers.gemini import GeminiDecompositionProvider
+from task_transmorph.providers.openai import OpenAIDecompositionProvider
 
 
 def _accounting_input() -> AbsoluteEffortInput:

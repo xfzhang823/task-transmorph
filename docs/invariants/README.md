@@ -6,16 +6,15 @@
 
 The registry does not add behavior. It does not own workflow execution, external workload volume, resource capacity, staffing, throughput, scenarios, simulation, or provider execution. Those concerns remain outside this package as described in [`AGENTS.md`](../../AGENTS.md) and the reference documentation.
 
-The active registry contains 31 records: 28 established `STR-*`, `CMP-*`, `SEM-*`, and `BND-*` invariants plus proposed `PROP-001` through `PROP-003`. Historical `PROP-004` is retained in [`AUDIT.md`](AUDIT.md) as superseded by verified `CMP-010` and is not active in the YAML registry.
+The active registry contains 31 records: 28 established `STR-*`, `CMP-*`, `SEM-*`, and `BND-*` invariants plus proposed `PROP-001` through `PROP-003`. Superseded or historical decisions are not part of the public registry.
 
 ## Relationship to other documentation
 
-- [`AUDIT.md`](AUDIT.md) records the investigation, evidence, gaps, conflicts, and rationale that established the provisional invariant inventory.
 - [`registry.yaml`](registry.yaml) is the normalized canonical representation of that inventory for developers and coding agents.
 - [`DECOMPOSITION_MODEL.md`](../reference/DECOMPOSITION_MODEL.md) explains task and transformation decomposition semantics in narrative form.
 - [`ACCOUNTING_MODEL.md`](../reference/ACCOUNTING_MODEL.md) explains W0/W1 formulas, units, ratio bases, conversions, tolerances, and edge behavior.
 
-The registry should preserve the audit's invariant IDs and resolved semantics without duplicating the detailed architecture or accounting references.
+The registry preserves stable invariant IDs and resolved semantics without duplicating the detailed architecture or accounting references.
 
 ## Schema
 
@@ -70,18 +69,18 @@ Start with the domain and public operation involved:
 - Parent-output semantics, conditional frequency, assumptions, and scope: `SEM-001` through `SEM-005`.
 - Provider/application ownership and capability checks: `BND-001`, `BND-005`, and `BND-006`.
 
-Use the `owner` paths to find implementation, then the `enforcement.tests` paths to find focused verification. For detailed equations or semantic rationale, follow the links from `AUDIT.md` to the reference documents rather than expanding the registry description.
+Use the `owner` paths to find implementation, then the `enforcement.tests` paths to find focused verification. For detailed equations or semantic rationale, follow the reference documents rather than expanding the registry description.
 
 ## Adding, modifying, or retiring an invariant
 
-1. Start with an evidence-backed audit entry. Do not add a registry record only because a rule seems desirable.
+1. Start with implementation and test evidence. Do not add a registry record only because a rule seems desirable.
 2. Preserve the existing ID when refining wording or enforcement evidence. Add a new ID only for a genuinely distinct invariant.
-3. Update the implementation or tests first when a verified invariant changes; then update `AUDIT.md` and this registry together.
+3. Update the implementation or tests first when a verified invariant changes; then update this registry.
 4. Keep `owner` and `tests` paths current and existing. Use precise test names when available.
 5. Downgrade a record to `partial` when enforcement becomes incomplete. Use `proposed` for future contracts and mark enforcement as non-authoritative.
 6. Retire or supersede an invariant only with an audit note explaining why the contract was removed or superseded; do not silently delete its ID. Superseded historical IDs need not remain active in the registry.
 
-STR-007 and CMP-010 illustrate the expected workflow: the audit identified conflicts, implementation and focused tests resolved them, current documentation was aligned, and the registry records the resulting verified contracts.
+STR-007 and CMP-010 illustrate the expected workflow: implementation and focused tests establish the contract, current documentation explains it, and the registry records the resulting invariant.
 
 ## Enforcement references
 

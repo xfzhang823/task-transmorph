@@ -56,7 +56,7 @@ _STAGE_DESCRIPTIONS: dict[ProviderStage, str] = {
 
 # Express the pipeline order explicitly:
 STAGE_ORDER: tuple[ProviderStage, ...] = (
-    ProviderStage.OPERATIONAL_DECOMPOSITION, 
+    ProviderStage.OPERATIONAL_DECOMPOSITION,
     ProviderStage.RETAIN_REMOVE_CLASSIFICATION,
     ProviderStage.AGENTIC_TASK_SYNTHESIS,
     ProviderStage.HUMAN_AGENT_ACTIVITY_MODELING,

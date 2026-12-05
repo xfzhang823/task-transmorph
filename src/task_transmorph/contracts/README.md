@@ -50,7 +50,7 @@ The numeric vocabulary shared by every other module.
 ### `decomposition.py`
 
 - `TransformationClassification` — `RETAIN` / `REMOVE`.
-- `TransformationRow` — one canonical baseline work row: `row_id`, classification, optional absolute effort or relative weight, rationale, provenance. Consumed by `domain.accounting.aggregate_baseline_rows`; the row carries no totals.
+- `TransformationRow` — one canonical baseline work row: `row_id`, classification, optional absolute effort or relative weight, rationale, provenance. Consumed by `domain.effort_accounting.aggregate_baseline_rows`; the row carries no totals.
 
 ### `provenance.py`
 
@@ -68,7 +68,7 @@ Identity and scope:
 Baseline decomposition:
 
 - `OperationalSubtask` / `OperationalDecomposition` — observable human work; `sequence_index`, `depends_on`, and effort rationale.
-- `BaselineSubtaskEffortEstimate` — nested bottom-up operands per task output. Expected effort is defined as `expected_occurrences_per_task_output × active_effort_per_occurrence`; the application computes that product without storing it.
+- `BaselineSubtaskEffortEstimate` — nested bottom-up operands per task output. Expected effort is defined as `expected_occurrences_per_task_output × active_effort_per_occurrence`; the domain computes that product at consumption boundaries without storing it.
 - `BaselineEffortAllocation` — one subtask's frozen share; must carry `effort` or `weight_ratio`, and records `allocation_source` (`estimated` / `host`).
 - `TaskDecomposition` — the reusable baseline: the operational decomposition owns the canonical parent-output contract; estimates, allocations, and provenance are derived projections. Re-validates that allocations uniquely and completely cover the subtasks when any are present.
 
@@ -118,7 +118,7 @@ Stage requests nest progressively, so a stage cannot be invoked without the outp
 - **Wire-case tolerance at the edges.** `ClassifiedSubtask.classification` accepts upper- or lower-case; `HumanAgentActivity.category` is case-insensitive. Everything else is strict.
 - **Explicit bases.** Effort is never inferred from missing data. Units, time bases, and ratio denominators are mandatory wherever an absolute value is possible.
 - **Per-parent-output anchoring.** Every effort field is normalized to one completed parent output.
-- **No accounting arithmetic.** W0/W1, ratios, effect classification, and tolerance live only in `domain/accounting.py`. The sole computation here is the deterministic duration conversion in `convert_effort_quantity()`.
+- **No accounting arithmetic.** W0/W1, ratios, effect classification, and tolerance live only in `domain/effort_accounting.py`. The sole computation here is the deterministic duration conversion in `convert_effort_quantity()`.
 - **No provider leakage.** No SDK types, no network calls, no tracing, no persistence.
 
 ## Usage examples
@@ -195,18 +195,23 @@ assert convert_effort_quantity(quarter_hour, EffortUnit.MINUTES).value == Decima
 ```python
 impact = result.accounting
 
-impact.w0                       # baseline effort, or 1 in normalized mode
-impact.w1                       # retained work + resolved support work
-impact.net_substitution_ratio   # 1 - w1 / w0
-impact.gross_removed_work_ratio # gross removal before support work
-impact.effect                   # gain | neutral | degradation
-result.semantic_evaluation      # validated SemanticEvaluation, or None
+impact.w0  # baseline effort, or 1 in normalized mode
+impact.w1  # retained work + resolved support work
+impact.net_substitution_ratio  # 1 - w1 / w0
+impact.gross_removed_work_ratio  # gross removal before support work
+impact.effect  # gain | neutral | degradation
+result.semantic_evaluation  # validated SemanticEvaluation, or None
 ```
 
 ### Fail fast on malformed values
 
 ```python
-from task_transmorph.contracts import ClassifiedSubtask, EffortQuantity, EffortUnit, TimeBasis
+from task_transmorph.contracts import (
+    ClassifiedSubtask,
+    EffortQuantity,
+    EffortUnit,
+    TimeBasis,
+)
 
 EffortQuantity(value="-1", unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPERATION)
 # pydantic ValidationError: effort quantities cannot be negative
@@ -214,7 +219,9 @@ EffortQuantity(value="-1", unit=EffortUnit.MINUTES, time_basis=TimeBasis.PER_OPE
 ClassifiedSubtask(
     subtask_id="sub-1",
     classification="retain",
-    effort=EffortQuantity(value=1, unit=EffortUnit.EFFORT, time_basis=TimeBasis.PER_OPERATION),
+    effort=EffortQuantity(
+        value=1, unit=EffortUnit.EFFORT, time_basis=TimeBasis.PER_OPERATION
+    ),
     baseline_effort_ratio="0.5",
 )
 # ValidationError: classification effort must use absolute effort or
@@ -230,7 +237,7 @@ ClassifiedSubtask(
                             contracts/            ← leaf; pydantic + errors only
         ┌────────────┬───────────┼────────────┬──────────────┐
         │            │           │            │              │
-   validation    interfaces  evaluation  domain/accounting  providers
+   validation    interfaces  evaluation  domain/effort_accounting  providers
         └────────────┴───────────┴────────────┴──────────────┘
                                  ▲
                             application

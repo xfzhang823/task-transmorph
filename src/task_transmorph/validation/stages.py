@@ -14,20 +14,19 @@ from pydantic import ValidationError
 
 from task_transmorph.contracts.decomposition import TransformationClassification
 from task_transmorph.contracts.effort import (
-    EffortQuantity,
     TimeBasis,
     convert_effort_quantity,
 )
 from task_transmorph.contracts.stages import (
     ActivityEffortEstimation,
     AgenticTaskSynthesis,
-    BaselineSubtaskEffortEstimate,
     HumanAgentActivityModel,
     OperationalDecomposition,
-    TaskDecomposition,
+    OperationalSubtask,
     RetainRemoveClassification,
-    TaskReference,
+    TaskDecomposition,
 )
+from task_transmorph.domain.allocation import effort_product
 from task_transmorph.errors import (
     CardinalityError,
     IdentityMismatchError,
@@ -35,7 +34,6 @@ from task_transmorph.errors import (
     StageValidationError,
     UnknownReferenceError,
 )
-
 
 BASELINE_RATIO_TOLERANCE = Decimal("0.000000001")
 
@@ -154,11 +152,7 @@ def validate_baseline_effort_estimates(
             normalized.append(subtask)
             continue
         normalized.append(
-            subtask.model_copy(
-                update={
-                    "baseline_effort": next(normalized_by_position)
-                }
-            )
+            subtask.model_copy(update={"baseline_effort": next(normalized_by_position)})
         )
     return value.model_copy(update={"operational_subtasks": tuple(normalized)})
 
@@ -193,7 +187,7 @@ def validate_task_decomposition_consistency(
         for subtask_id, subtask in subtasks.items()
         if subtask.baseline_effort is not None
     }
-    total = sum(products.values(), Decimal("0"))
+    total = sum(products.values(), Decimal(0))
     if total == 0:
         if allocations:
             raise StageValidationError(
@@ -209,7 +203,7 @@ def validate_task_decomposition_consistency(
             f"missing={missing}, extra={extra}"
         )
 
-    for subtask_id, subtask in subtasks.items():
+    for subtask_id in subtasks:
         expected_ratio = products[subtask_id] / total
 
         allocation = allocations[subtask_id]
@@ -223,16 +217,6 @@ def validate_task_decomposition_consistency(
             )
 
     return value
-
-
-def effort_product(estimate: BaselineSubtaskEffortEstimate) -> EffortQuantity:
-    """Calculate one canonical task-output effort product."""
-    active = estimate.active_effort_per_occurrence
-    return EffortQuantity(
-        value=estimate.expected_occurrences_per_task_output * active.value,
-        unit=active.unit,
-        time_basis=active.time_basis,
-    )
 
 
 def canonicalize_effort_operands(estimates, *, label: str):
@@ -251,9 +235,7 @@ def canonicalize_effort_operands(estimates, *, label: str):
         try:
             active = convert_effort_quantity(active, target_unit)
         except Exception as exc:
-            raise StageValidationError(
-                f"{label} uses incompatible units"
-            ) from exc
+            raise StageValidationError(f"{label} uses incompatible units") from exc
         normalized.append(
             estimate.model_copy(update={"active_effort_per_occurrence": active})
         )

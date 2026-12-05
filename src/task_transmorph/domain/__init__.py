@@ -1,5 +1,6 @@
 """Pure deterministic Task Transmorph domain operations."""
 
+from task_transmorph.domain.allocation import allocate_effort, effort_product
 from task_transmorph.domain.effort_accounting import (
     DEFAULT_TOLERANCE,
     account_absolute,
@@ -7,7 +8,6 @@ from task_transmorph.domain.effort_accounting import (
     aggregate_baseline_rows,
     classify_effect,
 )
-from task_transmorph.domain.allocation import allocate_effort
 
 __all__ = [
     "DEFAULT_TOLERANCE",
@@ -16,4 +16,5 @@ __all__ = [
     "aggregate_baseline_rows",
     "allocate_effort",
     "classify_effect",
+    "effort_product",
 ]

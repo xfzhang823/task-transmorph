@@ -4,7 +4,7 @@ This module defines the public result vocabulary used by the accounting domain:
 the accounting mode, the derived effect classification, and the immutable
 ``CanonicalTransformationImpact`` result.  It owns data shape and semantic
 labels only.  It does not calculate W0, W1, ratios, or effects; those formulas
-belong to ``task_transmorph.domain.accounting``.
+belong to ``task_transmorph.domain.effort_accounting``.
 
 Providers and application orchestration may supply or resolve accounting
 inputs, but they must not create authoritative derived metrics outside the

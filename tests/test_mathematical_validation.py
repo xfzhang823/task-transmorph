@@ -123,11 +123,11 @@ def test_known_answer_matrix(
 ):
     result = account_absolute(absolute_input("100", retained, removed, (added, "0")))
 
-    assert result.w0 == Decimal("100")
+    assert result.w0 == Decimal(100)
     assert result.w1 == Decimal(w1)
-    assert result.gross_removed_work_ratio == Decimal(removed) / Decimal("100")
-    assert result.added_human_work_ratio == Decimal(added) / Decimal("100")
-    assert result.net_remaining_work_ratio == Decimal(w1) / Decimal("100")
+    assert result.gross_removed_work_ratio == Decimal(removed) / Decimal(100)
+    assert result.added_human_work_ratio == Decimal(added) / Decimal(100)
+    assert result.net_remaining_work_ratio == Decimal(w1) / Decimal(100)
     assert result.net_substitution_ratio == Decimal(substitution)
     assert result.net_augmentation_multiplier == Decimal(multiplier)
     assert result.effect is effect
@@ -135,12 +135,12 @@ def test_known_answer_matrix(
 
 def test_full_removal_reports_undefined_augmentation_multiplier():
     result = account_absolute(absolute_input("100", "0", "100", ("0", "0")))
-    assert result.w1 == Decimal("0")
-    assert result.net_substitution_ratio == Decimal("1")
+    assert result.w1 == Decimal(0)
+    assert result.net_substitution_ratio == Decimal(1)
     assert result.net_augmentation_multiplier is None
 
     result = account_absolute(absolute_input("100", "0", "100", ("20", "0")))
-    assert result.w1 == Decimal("20")
+    assert result.w1 == Decimal(20)
     assert result.net_remaining_work_ratio == Decimal("0.2")
     assert result.net_substitution_ratio == Decimal("0.8")
     assert result.effect is EffectClassification.GAIN
@@ -153,7 +153,7 @@ def test_very_small_positive_w1_remains_finite_and_unclamped():
 
     assert result.w1 == Decimal("0.000000001")
     assert result.net_substitution_ratio == Decimal("0.999999999")
-    assert result.net_augmentation_multiplier == Decimal("1000000000")
+    assert result.net_augmentation_multiplier == Decimal(1000000000)
 
 
 @pytest.mark.parametrize("scale", ["1", "10", "100", "10000"])
@@ -226,7 +226,7 @@ def test_added_work_zero_equals_gross_removal_and_increasing_support_is_monotoni
     ],
 )
 def test_effect_tolerance_boundaries(w1, expected):
-    assert classify_effect(Decimal("100"), Decimal(w1)) is expected
+    assert classify_effect(Decimal(100), Decimal(w1)) is expected
 
 
 def test_allocation_to_accounting_consistency():
@@ -251,10 +251,10 @@ def test_allocation_to_accounting_consistency():
     retained, removed = aggregate_baseline_rows(rows)
     result = account_absolute(absolute_input(100, retained, removed, (0, 0)))
 
-    assert retained == Decimal("70")
-    assert removed == Decimal("30")
-    assert result.w0 == Decimal("100")
-    assert result.w1 == Decimal("70")
+    assert retained == Decimal(70)
+    assert removed == Decimal(30)
+    assert result.w0 == Decimal(100)
+    assert result.w1 == Decimal(70)
 
 
 def test_absolute_allocation_preserves_relative_proportions():
@@ -304,18 +304,18 @@ def test_allocation_accounting_handles_all_retained_and_all_removed():
         for row_id, value in allocations.items()
     ]
     retained, removed = aggregate_baseline_rows(all_retained)
-    assert (retained, removed) == (Decimal("100"), Decimal("0"))
+    assert (retained, removed) == (Decimal(100), Decimal(0))
     retained, removed = aggregate_baseline_rows(all_removed)
-    assert (retained, removed) == (Decimal("0"), Decimal("100"))
+    assert (retained, removed) == (Decimal(0), Decimal(100))
 
 
 @pytest.mark.parametrize(
     ("removed_ids", "expected"),
     [
-        (set(), (Decimal("100"), Decimal("0"))),
-        ({"b"}, (Decimal("70"), Decimal("30"))),
-        ({"b", "c"}, (Decimal("50"), Decimal("50"))),
-        ({"a", "b", "c"}, (Decimal("0"), Decimal("100"))),
+        (set(), (Decimal(100), Decimal(0))),
+        ({"b"}, (Decimal(70), Decimal(30))),
+        ({"b", "c"}, (Decimal(50), Decimal(50))),
+        ({"a", "b", "c"}, (Decimal(0), Decimal(100))),
     ],
 )
 def test_allocation_handoff_preserves_retain_remove_totals(removed_ids, expected):

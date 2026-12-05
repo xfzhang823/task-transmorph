@@ -162,7 +162,7 @@ invariants:
     owner:
       - src/task_transmorph/validation/stages.py
       - src/task_transmorph/application/activity_effort_estimation.py
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
     enforcement:
       type: deterministic_validation
       mechanism: Validation and accounting reject incompatible units or time bases and convert compatible durations.
@@ -197,7 +197,7 @@ invariants:
       the original total and is not an additional summand.
     status: verified
     owner:
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
       - src/task_transmorph/contracts/effort.py
     enforcement:
       type: deterministic_accounting
@@ -215,7 +215,7 @@ invariants:
       work is excluded from W1 and added support is not part of the original partition.
     status: verified
     owner:
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
     enforcement:
       type: deterministic_accounting
       mechanism: Canonical accounting computes W1 from retained work and resolved support only.
@@ -232,7 +232,7 @@ invariants:
       support inputs convert according to their declared denominator exactly once.
     status: verified
     owner:
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
     enforcement:
       type: deterministic_accounting
       mechanism: Support conversion is centralized in the accounting domain by declared RatioBasis.
@@ -249,7 +249,7 @@ invariants:
       augmentation is undefined as None; ratios are not clamped and may represent degradation.
     status: verified
     owner:
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
     enforcement:
       type: deterministic_accounting
       mechanism: Accounting applies the documented zero-baseline, zero-W1, tolerance, and unclamped ratio rules.
@@ -410,10 +410,10 @@ invariants:
     domain: accounting_ownership
     description: >-
       W0, W1, ratios, effect, unit checks, and ratio-basis conversion are
-      delegated to domain/accounting.py; providers do not calculate authoritative metrics.
+      delegated to domain/effort_accounting.py; providers do not calculate authoritative metrics.
     status: verified
     owner:
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
       - src/task_transmorph/application/staged_pipeline.py
     enforcement:
       type: deterministic_accounting_boundary
@@ -450,7 +450,7 @@ invariants:
     status: verified
     owner:
       - src/task_transmorph/contracts/accounting.py
-      - src/task_transmorph/domain/accounting.py
+      - src/task_transmorph/domain/effort_accounting.py
     enforcement:
       type: deterministic_accounting
       mechanism: Accounting mode is selected by the explicit input contract and output fields follow that mode.

@@ -27,7 +27,7 @@ from task_transmorph.errors import (
     ProviderOutputError,
 )
 from task_transmorph.interfaces.provider import TransformationDecompositionProvider
-from task_transmorph.tracing import TraceLogger, current_tracer
+from task_transmorph.tracing import resolve_tracer
 
 NORMALIZED_BASELINE_WORK_UNITS = Decimal(100)
 NORMALIZED_ESTIMATE_ASSUMPTION = (
@@ -169,9 +169,7 @@ def estimate_transformation(
         request_id=request_id,
     )
     provider_name = provider_id(provider)
-    tracer = (
-        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
-    )
+    tracer = resolve_tracer(provider)
     with tracer.session(request_id):
         classification, classification_response = _classify_transformation(
             proposal_request, provider, provider_name

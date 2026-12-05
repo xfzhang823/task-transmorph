@@ -4,9 +4,20 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 from task_transmorph.contracts.effort import EffortQuantity
+from task_transmorph.contracts.stages import BaselineSubtaskEffortEstimate
 from task_transmorph.errors import AccountingInvariantError
 
 DEFAULT_TOLERANCE = Decimal("0.000000001")
+
+
+def effort_product(estimate: BaselineSubtaskEffortEstimate) -> EffortQuantity:
+    """Calculate one canonical task-output effort product."""
+    active = estimate.active_effort_per_occurrence
+    return EffortQuantity(
+        value=estimate.expected_occurrences_per_task_output * active.value,
+        unit=active.unit,
+        time_basis=active.time_basis,
+    )
 
 
 def allocate_effort(
@@ -21,7 +32,7 @@ def allocate_effort(
     normalized = {key: Decimal(str(value)) for key, value in weights.items()}
     if any(value < 0 for value in normalized.values()):
         raise AccountingInvariantError("effort weights cannot be negative")
-    total = sum(normalized.values(), Decimal("0"))
+    total = sum(normalized.values(), Decimal(0))
     if total <= 0:
         raise AccountingInvariantError("effort weights must have a positive total")
     result = {
@@ -34,7 +45,7 @@ def allocate_effort(
     }
     if (
         abs(
-            sum((item.value for item in result.values()), Decimal("0"))
+            sum((item.value for item in result.values()), Decimal(0))
             - parent_effort.value
         )
         > tolerance

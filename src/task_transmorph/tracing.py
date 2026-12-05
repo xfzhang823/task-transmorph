@@ -6,17 +6,19 @@ Illustrative JSONL events::
     {"event": "llm.response", "stage": "operational_decomposition", "result": "success"}
     {"event": "execution.summary", "result": "success"}
 
-Console tracing emits a shorter diagnostic line to stderr. Content is omitted
-unless explicitly enabled and is redacted where possible.
+Tracing uses standard :mod:`logging` handlers and emits one JSON object per
+line when explicitly enabled. Content is omitted unless explicitly enabled;
+only known text and Pydantic contract values can be captured.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
-import sys
 import time
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -25,7 +27,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-_CURRENT_TRACE: ContextVar[tuple[TraceLogger, str, Path] | None] = ContextVar(
+_CURRENT_TRACE: ContextVar[tuple[TraceLogger, str] | None] = ContextVar(
     "task_transmorph_trace", default=None
 )
 _CURRENT_STAGE: ContextVar[str | None] = ContextVar(
@@ -50,22 +52,10 @@ _DIAGNOSTIC_TOKEN_KEYS = frozenset(
         "completion_tokens",
     }
 )
+_TOKEN_FIELDS = _DIAGNOSTIC_TOKEN_KEYS | frozenset(
+    {"prompt_token_count", "candidates_token_count", "total_token_count"}
+)
 _MISSING = object()
-
-
-def repository_root() -> Path:
-    """Return the checkout root containing ``pyproject.toml``."""
-    source = Path(__file__).resolve()
-    for parent in source.parents:
-        if (parent / "pyproject.toml").is_file():
-            return parent
-    return source.parents[2]
-
-
-def resolve_trace_directory(directory: str | Path | None = None) -> Path:
-    """Resolve relative trace paths from the repository root, not cwd."""
-    configured = Path(directory) if directory is not None else Path("logs") / "llm"
-    return configured if configured.is_absolute() else repository_root() / configured
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -75,28 +65,101 @@ def _env_bool(name: str, default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _safe(value: Any, *, key: str | None = None) -> Any:
+def _redact_text(value: str) -> str:
+    return _SENSITIVE_VALUE.sub(r"\1[REDACTED]", value)
+
+
+def _json_value(
+    value: Any,
+    *,
+    include_content: bool,
+    key: str | None = None,
+) -> Any:
+    """Convert known JSON-shaped values without inspecting arbitrary objects."""
     if key and _SENSITIVE_KEY.search(key) and key not in _DIAGNOSTIC_TOKEN_KEYS:
         return "[REDACTED]"
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return (
-            _SENSITIVE_VALUE.sub(r"\1[REDACTED]", value)
-            if isinstance(value, str)
-            else value
-        )
-    if isinstance(value, Path):
-        return str(value)
-    if isinstance(value, dict):
-        return {str(k): _safe(v, key=str(k)) for k, v in value.items() if v is not None}
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return [_safe(item) for item in value]
-    if hasattr(value, "model_dump"):
-        return _safe(value.model_dump(mode="json"))
-    if hasattr(value, "model_dump_json"):
-        return _safe(value.model_dump_json())
-    if hasattr(value, "__dict__"):
-        return _safe(vars(value))
-    return repr(value)
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, str):
+        return _redact_text(value)
+    if isinstance(value, Mapping):
+        converted = {}
+        for item_key, item_value in value.items():
+            item = _json_value(
+                item_value,
+                include_content=include_content,
+                key=str(item_key),
+            )
+            if item is not None:
+                converted[str(item_key)] = item
+        return converted
+    if isinstance(value, (list, tuple)):
+        return [
+            item
+            for item in (
+                _json_value(entry, include_content=include_content) for entry in value
+            )
+            if item is not None
+        ]
+    if include_content and hasattr(value, "model_dump"):
+        return _json_value(value.model_dump(mode="json"), include_content=True, key=key)
+    return None
+
+
+def _capture_messages(messages: Any) -> list[dict[str, str]]:
+    if not isinstance(messages, Sequence) or isinstance(messages, (str, bytes)):
+        return []
+    captured = []
+    for message in messages:
+        if not isinstance(message, Mapping):
+            continue
+        item: dict[str, str] = {}
+        role = message.get("role")
+        content = message.get("content")
+        if isinstance(role, str):
+            item["role"] = role
+        if isinstance(content, str):
+            item["content"] = _redact_text(content)
+        if item:
+            captured.append(item)
+    return captured
+
+
+def _known_text(value: Any) -> str | None:
+    return _redact_text(value) if isinstance(value, str) else None
+
+
+def _known_number(value: Any) -> int | float | None:
+    return (
+        value
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else None
+    )
+
+
+def _text_items(value: Any) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return (_redact_text(value),)
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        return tuple(_redact_text(item) for item in value if isinstance(item, str))
+    return ()
+
+
+class _JsonlHandler(logging.Handler):
+    """Write logging messages to a lightweight JSONL file."""
+
+    def __init__(self, path: Path):
+        super().__init__()
+        self.path = path
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as handle:
+                handle.write(record.getMessage())
+                handle.write("\n")
+        except OSError:
+            self.handleError(record)
 
 
 @dataclass(frozen=True)
@@ -109,7 +172,7 @@ class TraceInvocation:
 
 
 class TraceLogger:
-    """Write redacted structured events only when tracing is explicitly enabled."""
+    """Write structured events only when tracing is explicitly enabled."""
 
     def __init__(
         self,
@@ -120,9 +183,12 @@ class TraceLogger:
         include_content: bool = False,
     ):
         self.enabled = enabled
-        self.directory = resolve_trace_directory(directory)
+        self.directory = (
+            Path(directory) if directory is not None else Path("logs") / "llm"
+        )
         self.console = console
         self.include_content = include_content
+        self._logger: logging.Logger | None = None
         self._trace_file: Path | None = None
 
     @classmethod
@@ -148,25 +214,15 @@ class TraceLogger:
             yield current[1]
             return
         correlation_id = request_id or f"td-{uuid4().hex}"
-        trace_file = self._reserve_trace_file()
-        token = _CURRENT_TRACE.set((self, correlation_id, trace_file))
+        token = _CURRENT_TRACE.set((self, correlation_id))
         stage_token = _CURRENT_STAGE.set(None)
         try:
-            self.emit(
-                "trace.session",
-                correlation_id=correlation_id,
-                data={"request_id": request_id} if request_id else None,
-            )
             yield correlation_id
         except BaseException as exc:
             self.summary(
                 result="failure",
                 stage=_CURRENT_STAGE.get(),
-                error={
-                    "exception_type": type(exc).__name__,
-                    "message": str(exc),
-                    "cause": repr(exc.__cause__) if exc.__cause__ else None,
-                },
+                error={"exception_type": type(exc).__name__, "message": str(exc)},
             )
             raise
         else:
@@ -188,6 +244,7 @@ class TraceLogger:
         kind: str = "generation",
         request_id: str | None = None,
     ) -> TraceInvocation:
+        """Record a provider request and return its timing identity."""
         correlation_id = self.current_correlation_id(request_id)
         invocation = TraceInvocation(correlation_id, stage, time.perf_counter())
         request_data = {
@@ -201,7 +258,7 @@ class TraceLogger:
             ),
         }
         if self.include_content:
-            request_data["messages"] = messages
+            request_data["messages"] = _capture_messages(messages)
         else:
             request_data["message_count"] = (
                 len(messages) if isinstance(messages, (list, tuple)) else None
@@ -225,18 +282,17 @@ class TraceLogger:
         raw_output: Any = _MISSING,
         stage: str | None = None,
     ):
+        """Record provider latency, status, token usage, and parsed output."""
         stage = stage or invocation.stage
         if raw_output is _MISSING:
             raw_output = _extract_raw_output(raw)
-        if raw_output is _MISSING:
-            raw_output_state = "unavailable"
-            raw_output_available = False
-        elif raw_output in (None, ""):
-            raw_output_state = "empty"
-            raw_output_available = True
-        else:
-            raw_output_state = "available"
-            raw_output_available = True
+        raw_output_state = (
+            "unavailable"
+            if raw_output is _MISSING
+            else "empty"
+            if raw_output in (None, "")
+            else "available"
+        )
         response_metadata = _response_metadata(raw)
         response_status = response_metadata.get("status")
         incomplete_reason = response_metadata.get("incomplete_reason")
@@ -245,27 +301,25 @@ class TraceLogger:
             if response_status == "incomplete" or incomplete_reason
             else "success"
         )
-        structured_content_produced = (
-            completion_result == "success" and raw_output_state == "available"
-        )
         response_data = {
             "latency_ms": round(
                 (time.perf_counter() - invocation.started_at) * 1000, 3
             ),
             "result": completion_result,
             "raw_response_available": raw is not None,
-            "usage": _safe(_response_usage(raw)),
+            "usage": _response_usage(raw),
             "response_metadata": response_metadata,
             "completion_status": response_status,
             "incomplete_reason": incomplete_reason,
-            "structured_content_produced": structured_content_produced,
+            "structured_content_produced": (
+                completion_result == "success" and raw_output_state == "available"
+            ),
         }
         if self.include_content:
             response_data.update(
                 {
-                    "raw_response": raw,
-                    "raw_output": raw_output if raw_output is not _MISSING else None,
-                    "raw_output_available": raw_output_available,
+                    "raw_output": _known_text(raw_output),
+                    "raw_output_available": raw_output is not _MISSING,
                     "raw_output_state": raw_output_state,
                 }
             )
@@ -293,13 +347,7 @@ class TraceLogger:
         *,
         diagnostics: dict[str, Any] | None = None,
     ):
-        attached = {}
-        for name in ("response", "body", "raw_response", "request", "status_code"):
-            if hasattr(exc, name):
-                attached[name] = getattr(exc, name)
-        raw_attached = any(
-            name in attached for name in ("response", "raw_response", "body")
-        )
+        """Record a provider error without inspecting arbitrary exception state."""
         self.emit(
             "llm.exception",
             stage=invocation.stage,
@@ -307,21 +355,7 @@ class TraceLogger:
             data={
                 "result": "failure",
                 "exception_type": type(exc).__name__,
-                "message": str(exc),
-                "cause": repr(exc.__cause__) if exc.__cause__ else None,
-                "context": repr(exc.__context__) if exc.__context__ else None,
-                "exception_attributes": (
-                    vars(exc)
-                    if self.include_content and hasattr(exc, "__dict__")
-                    else {"available": bool(vars(exc))}
-                    if hasattr(exc, "__dict__")
-                    else {}
-                ),
-                "attached_provider_data": attached
-                if self.include_content
-                else {"available": bool(attached)},
-                "raw_response_available": raw_attached,
-                "raw_output_state": "available" if raw_attached else "unavailable",
+                "message": _redact_text(str(exc)),
                 "diagnostics": diagnostics,
             },
         )
@@ -336,9 +370,13 @@ class TraceLogger:
         response: Any = None,
         attempt: int | None = None,
     ):
-        validation_data = {"result": result}
-        if self.include_content:
-            validation_data.update({"errors": errors, "response": response})
+        """Record validation status and controlled validation diagnostics."""
+        validation_data = {
+            "result": result,
+            "errors": _text_items(errors),
+        }
+        if self.include_content and response is not None:
+            validation_data["response"] = response
         self.emit(
             f"validation.{phase}",
             stage=stage,
@@ -355,11 +393,14 @@ class TraceLogger:
         rejected_output: Any,
         repaired_output: Any = None,
     ):
-        repair_data = {"result": "success" if repaired_output is not None else "pending"}
+        """Record a bounded repair attempt without serializing provider objects."""
+        repair_data = {
+            "result": "success" if repaired_output is not None else "pending",
+            "feedback": _text_items(feedback),
+        }
         if self.include_content:
             repair_data.update(
                 {
-                    "feedback": feedback,
                     "rejected_output": rejected_output,
                     "repaired_output": repaired_output,
                 }
@@ -386,7 +427,7 @@ class TraceLogger:
         if stage:
             _CURRENT_STAGE.set(stage)
         correlation_id = correlation_id or self.current_correlation_id()
-        event_data = _safe(data or {})
+        event_data = dict(data or {})
         result = event_data.pop("result", None)
         record = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -402,63 +443,16 @@ class TraceLogger:
             if value is not None:
                 record[key] = value
         if event_data:
-            record["data"] = event_data
+            record["data"] = _json_value(
+                event_data, include_content=self.include_content
+            )
         try:
-            self._write(record)
-        except OSError:
+            message = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+            logger = self._get_logger()
+            logger.info(message, extra={"task_transmorph_event": record})
+        except (OSError, TypeError, ValueError):
             # Tracing must never turn an otherwise valid provider call into a failure.
-            self.enabled = False
             return
-        if self.console:
-            try:
-                model = event_data.get("model") or event_data.get(
-                    "response_metadata", {}
-                ).get("model", "-")
-                status = record.get("result") or "-"
-                details = [
-                    f"[task-transmorph trace] {event}",
-                    f"provider={provider or '-'}",
-                    f"model={model}",
-                    f"stage={stage or '-'}",
-                    f"status={status}",
-                ]
-                if attempt is not None:
-                    details.append(f"attempt={attempt}")
-                if event == "llm.exception":
-                    details.append(
-                        f"error={event_data.get('exception_type')}:"
-                        f"{event_data.get('message')}"
-                    )
-                elif event == "llm.request":
-                    if "max_output_tokens" in event_data.get("parameters", {}):
-                        details.append(
-                            "max_output_tokens="
-                            f"{event_data['parameters']['max_output_tokens']}"
-                        )
-                elif event == "llm.response":
-                    usage = event_data.get("usage") or {}
-                    if "output_tokens" in usage:
-                        details.append(f"output_tokens={usage['output_tokens']}")
-                    if event_data.get("completion_status"):
-                        details.append(
-                            f"completion_status={event_data['completion_status']}"
-                        )
-                    if event_data.get("incomplete_reason"):
-                        details.append(
-                            f"incomplete_reason={event_data['incomplete_reason']}"
-                        )
-                    details.append(
-                        "structured_content_produced="
-                        f"{event_data.get('structured_content_produced', False)}"
-                    )
-                elif event.startswith("validation.") and event_data.get("errors"):
-                    details.append(f"error={event_data['errors']}")
-                print(
-                    " ".join(details) + f" correlation_id={correlation_id}",
-                    file=sys.stderr,
-                )
-            except OSError:
-                pass
 
     def summary(self, *, result: str, stage: str | None, error: Any = None):
         self.emit(
@@ -471,76 +465,69 @@ class TraceLogger:
         current = _CURRENT_TRACE.get()
         return current[1] if current else (request_id or f"td-{uuid4().hex}")
 
-    def _write(self, record: dict[str, Any]):
-        current = _CURRENT_TRACE.get()
-        if current is not None and current[0] is self:
-            trace_file = current[2]
-        else:
-            if self._trace_file is None:
-                self._trace_file = self._reserve_trace_file()
-            trace_file = self._trace_file
-        with trace_file.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False, default=repr) + "\n")
-
-    def _reserve_trace_file(self) -> Path:
-        """Reserve one timestamped file for this tracing execution."""
-        self.directory.mkdir(parents=True, exist_ok=True)
+    def _get_logger(self) -> logging.Logger:
+        if self._logger is not None:
+            return self._logger
         timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H%M%S")
-        base = self.directory / f"task_transmorph_{timestamp}.jsonl"
-        candidates = (base,)
-        for candidate in candidates:
-            try:
-                candidate.open("x", encoding="utf-8").close()
-                return candidate
-            except FileExistsError:
-                break
-        while True:
-            candidate = self.directory / (
-                f"task_transmorph_{timestamp}_{uuid4().hex[:8]}.jsonl"
-            )
-            try:
-                candidate.open("x", encoding="utf-8").close()
-                return candidate
-            except FileExistsError:
-                continue
+        self._trace_file = self.directory / f"task_transmorph_{timestamp}.jsonl"
+        logger = logging.getLogger(f"task_transmorph.trace.{id(self)}")
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+        logger.addHandler(_JsonlHandler(self._trace_file))
+        if self.console:
+            console = logging.StreamHandler()
+            console.setFormatter(logging.Formatter("%(message)s"))
+            logger.addHandler(console)
+        self._logger = logger
+        return logger
 
 
-def _response_usage(raw: Any) -> Any:
-    if raw is None:
-        return None
-    return getattr(raw, "usage", getattr(raw, "usage_metadata", None))
+def _response_usage(raw: Any) -> dict[str, int | float]:
+    usage = getattr(raw, "usage", None) or getattr(raw, "usage_metadata", None)
+    if usage is None:
+        return {}
+    values = {}
+    for name in _TOKEN_FIELDS:
+        value = _known_number(getattr(usage, name, None))
+        if value is not None:
+            values[name] = value
+    return values
 
 
 def _response_metadata(raw: Any) -> dict[str, Any]:
     if raw is None:
         return {}
-    metadata = {
-        key: getattr(raw, key)
-        for key in ("id", "status", "model", "created", "incomplete_details")
-        if hasattr(raw, key)
-    }
-    incomplete_details = metadata.get("incomplete_details")
+    metadata = {}
+    for key in ("id", "status", "model", "created"):
+        value = getattr(raw, key, None)
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            metadata[key] = value
+    incomplete_details = getattr(raw, "incomplete_details", None)
     if incomplete_details is not None:
-        metadata["incomplete_reason"] = getattr(incomplete_details, "reason", None) or (
+        reason = (
             incomplete_details.get("reason")
-            if isinstance(incomplete_details, dict)
-            else None
+            if isinstance(incomplete_details, Mapping)
+            else getattr(incomplete_details, "reason", None)
         )
-    return _safe(metadata)
+        if isinstance(reason, str):
+            metadata["incomplete_reason"] = reason
+    return metadata
 
 
 def _extract_raw_output(raw: Any) -> Any:
-    """Extract output without confusing unavailable output with an empty value."""
+    """Extract text without confusing unavailable output with an empty value."""
     if raw is None:
         return _MISSING
     for name in ("output_text", "text"):
-        if hasattr(raw, name):
-            return getattr(raw, name)
+        value = getattr(raw, name, _MISSING)
+        if isinstance(value, str):
+            return value
     choices = getattr(raw, "choices", None)
     if choices:
         message = getattr(choices[0], "message", None)
-        if message is not None and hasattr(message, "content"):
-            return message.content
+        content = getattr(message, "content", None)
+        if isinstance(content, str):
+            return content
     return _MISSING
 
 
@@ -549,4 +536,11 @@ def current_tracer() -> TraceLogger | None:
     return current[0] if current else None
 
 
-__all__ = ["TraceInvocation", "TraceLogger", "current_tracer"]
+def resolve_tracer(provider: Any = None) -> TraceLogger:
+    """Return the active, injected, or environment-configured tracer."""
+    return (
+        current_tracer() or getattr(provider, "tracer", None) or TraceLogger.from_env()
+    )
+
+
+__all__ = ["TraceInvocation", "TraceLogger", "current_tracer", "resolve_tracer"]

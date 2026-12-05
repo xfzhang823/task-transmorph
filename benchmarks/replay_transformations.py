@@ -55,10 +55,10 @@ TASK_CASES = {
 }
 
 ARTIFACTS = {
-    "invoice_review": Path("notebooks/outputs/17385639a3fe.json"),
-    "production_scheduling": Path("notebooks/outputs/02b301201630.json"),
-    "claims_triage": Path("notebooks/outputs/03a8122d6151.json"),
-    "saas_customer_support": Path("notebooks/outputs/cde43a77da88.json"),
+    "invoice_review": Path("benchmarks/fixtures/invoice_review.json"),
+    "production_scheduling": Path("benchmarks/fixtures/production_scheduling.json"),
+    "claims_triage": Path("benchmarks/fixtures/claims_triage.json"),
+    "saas_customer_support": Path("benchmarks/fixtures/saas_customer_support.json"),
 }
 
 EXPECTED_BEHAVIOR = {

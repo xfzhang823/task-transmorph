@@ -22,8 +22,8 @@ def effort(value):
 
 def test_effort_allocation_is_deterministic_and_balanced():
     result = allocate_effort(effort(100), {"a": 1, "b": 3})
-    assert result["a"].value == Decimal("25")
-    assert result["b"].value == Decimal("75")
+    assert result["a"].value == Decimal(25)
+    assert result["b"].value == Decimal(75)
 
 
 def test_relative_weight_scale_does_not_change_allocation_proportions():
@@ -46,7 +46,7 @@ def test_rows_aggregate_retain_and_gross_remove_only():
             effort=effort(40),
         ),
     ]
-    assert aggregate_baseline_rows(rows) == (Decimal("60"), Decimal("40"))
+    assert aggregate_baseline_rows(rows) == (Decimal(60), Decimal(40))
 
 
 def test_effort_bearing_rows_are_required_for_aggregation():

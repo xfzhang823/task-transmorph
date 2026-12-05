@@ -2,7 +2,7 @@
 
 Pure, provider-independent structural validation. This package is the boundary between untrusted provider proposals and the deterministic application/accounting pipeline: it checks structure, identity, coverage, references, effort units, and cross-stage relationships, then returns canonical typed models for downstream consumers.
 
-It does not calculate accounting results, decide whether a transformation is beneficial, allocate effort, score semantic quality, or call a provider. Those responsibilities belong to `domain/accounting.py`, `domain/allocation.py`, `evaluation/`, and `application/` respectively.
+It does not calculate accounting results, decide whether a transformation is beneficial, allocate effort, score semantic quality, or call a provider. Those responsibilities belong to `domain/effort_accounting.py`, `domain/allocation.py`, `evaluation/`, and `application/` respectively.
 
 Dependency direction: `validation/` → `contracts/` (stage contracts and effort units) and `errors.py`. It is imported by `application/` and re-exported from the top-level `task_transmorph` package. Nothing in `contracts/` or `domain/` imports it.
 
@@ -29,7 +29,7 @@ There are no subpackages and no other modules. All helpers are private to `stage
 
 ## What this package does not own
 
-- W0/W1 relationships, ratios, multipliers, or effect classification (`domain/accounting.py`).
+- W0/W1 relationships, ratios, multipliers, or effect classification (`domain/effort_accounting.py`).
 - Relative-weight allocation (`domain/allocation.py`).
 - Semantic judgment about whether a decomposition is good (`evaluation/`).
 - Provider calls, retries, or repair (`application/`).

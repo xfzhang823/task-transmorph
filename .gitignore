@@ -20,3 +20,6 @@ wheels/
 /logs/
 /traces/
 /outputs/
+/benchmarks/results/
+*.Zone.Identifier
+**/.ipynb_checkpoints/

@@ -1,7 +1,6 @@
 """Construction and per-call resolution of built-in decomposition providers."""
 
 # Provider SDKs are imported lazily so core imports do not require optional extras.
-# pylint: disable=import-outside-toplevel
 
 from task_transmorph.errors import ProviderOutputError
 

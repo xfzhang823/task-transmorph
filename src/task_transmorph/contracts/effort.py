@@ -14,7 +14,7 @@ Units, time bases, and ratio denominators are mandatory wherever an absolute
 value is possible, so incompatible quantities cannot be silently combined.
 Durations convert through ``convert_effort_quantity``; ``EFFORT`` and ``FTE``
 are not durations and raise. This module performs no accounting arithmetic:
-W0/W1, ratios, and tolerances live in ``domain/accounting.py``.
+W0/W1, ratios, and tolerances live in ``domain/effort_accounting.py``.
 """
 
 from decimal import Decimal

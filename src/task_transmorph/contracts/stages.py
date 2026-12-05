@@ -539,9 +539,9 @@ __all__ = [
     "NormalizedWorkEstimate",
     "OperationalDecomposition",
     "OperationalSubtask",
-    "TaskOutputContract",
     "RetainRemoveClassification",
     "TaskDecomposition",
+    "TaskOutputContract",
     "TaskReference",
     "TransformationDecompositionResult",
 ]

@@ -379,6 +379,8 @@ DecompositionProvider
 
 OpenAI, Gemini, and DeepSeek adapters can implement both capabilities. Provider output is untrusted and is validated at each stage before the next stage runs. Core imports do not eagerly require optional provider SDKs.
 
+The bundled integrations are OpenAI, Google Gemini, and DeepSeek. Other providers can be wired in after cloning through the public provider interfaces without changing the domain or accounting layers.
+
 Configure the relevant credential in the environment (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `DEEPSEEK_API_KEY`) or inject credentials through the provider-specific configuration object. The [supplier invoice example](examples/supplier_invoice_transformation.py) shows the end-to-end provider-assisted path and requires credentials when executed. No live or paid provider call is needed for ordinary tests.
 
 ## Architecture and Ownership Boundaries

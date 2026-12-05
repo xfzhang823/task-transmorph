@@ -1,4 +1,4 @@
-"""Provider-independent semantic evaluation interface."""
+"""Provider-independent semantic review capability."""
 
 from typing import Protocol, runtime_checkable
 
@@ -11,7 +11,7 @@ from task_transmorph.evaluation.contracts import (
 
 @runtime_checkable
 class SemanticEvaluator(Protocol):
-    """Evaluate a complete operational decomposition."""
+    """Review a complete decomposition without owning orchestration or accounting."""
 
     def evaluate(
         self,

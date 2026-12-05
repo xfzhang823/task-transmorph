@@ -4,7 +4,7 @@ Provider-neutral schemas and rubric text for semantic evaluation. This package d
 
 Dependency direction: `evaluation/` → `contracts/` (stage and accounting models it snapshots) and `pydantic`. It is imported by `interfaces/`, `application/`, `providers/`, and the top-level package; it imports none of them. `contracts/` deliberately does not import it — `TransformationDecompositionResult.semantic_evaluation` is typed `Any` to keep that edge absent.
 
-The behavioral interface lives next door: `interfaces/semantic_evaluator.py` declares the `SemanticEvaluator` protocol over these types. Providers implement it; the application invokes it.
+The behavioral interface lives next door: `interfaces/semantic_evaluator.py` declares the `SemanticEvaluator` protocol over these types. A provider may implement it, but the application invokes the capability and may receive it from a separate host-supplied evaluator.
 
 ## Module overview
 

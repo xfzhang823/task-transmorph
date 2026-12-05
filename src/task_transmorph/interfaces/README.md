@@ -11,7 +11,7 @@ The companion guide for the data exchanged is `contracts/`; the behavioral side 
 Two kinds of protocol live in this package:
 
 - **Provider capabilities** — what a provider object must be able to do for a given pipeline stage. They are split so an adapter can advertise exactly the capabilities it implements.
-- **Evaluator capability** — what a semantic evaluator must expose, independent of the provider that implements it.
+- **Evaluator capability** — what semantic review must expose. A provider may implement this capability, or a separate evaluator may be supplied by the host application.
 
 Every provider method accepts a stage-specific request envelope and returns a `ProviderStageResponse`. That envelope carries `stage`, an untyped `payload`, and `ProviderProvenance`. The payload is untrusted: validation, identity checks, allocation, and accounting remain application/domain responsibilities.
 
@@ -68,6 +68,8 @@ They are declared for custom composition and granular capability checks. The can
 - `evaluate(request: SemanticEvaluationRequest | TransformationSemanticEvaluationRequest) -> SemanticEvaluation`
 
 One entry point serves both evaluation checkpoints; the request type selects the rubric. The application accepts either an object with this shape or a bare callable at both the baseline and transformation checkpoints, so the protocol describes the object form rather than the only accepted form.
+
+This is a review capability, not a second provider pipeline. Built-in provider adapters commonly implement `evaluate()` themselves, while callers can inject an independent evaluator when they want separate model, policy, or deployment control.
 
 ## Usage examples
 

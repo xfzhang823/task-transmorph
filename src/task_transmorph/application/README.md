@@ -109,7 +109,7 @@ Two kinds of modules belong here:
 
 1. Resolve a provider name or use the supplied provider object; require `TaskDecompositionProvider`.
 2. Call `OPERATIONAL_DECOMPOSITION` and structurally validate its output.
-3. Run `SemanticEvaluator`; when supported, use bounded targeted repair through `repair_operational_decomposition`, then revalidate and re-evaluate the complete result. Evaluator capability can be provider-default or supplied through `evaluator=`.
+3. Run the semantic review capability (`SemanticEvaluator`); when supported, use bounded targeted repair through `repair_operational_decomposition`, then revalidate and re-evaluate the complete result. Review capability can be supplied by the provider by default or injected separately through `evaluator=`.
 4. Require complete nested bottom-up effort operands for every accepted subtask; `_prepare_operational()` attaches the canonical task-output contract.
 5. `_allocate_baseline()` derives the effort products, normalizes them to `W0 = 1.0`, and materializes absolute allocations when a measured baseline is supplied.
 

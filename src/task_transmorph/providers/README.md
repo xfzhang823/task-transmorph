@@ -27,6 +27,8 @@ deterministic allocation and accounting domains
 
 The application layer remains the authority for stage ordering and validation. Adapters propose semantic facts; they do not calculate `W0`, `W1`, reduction, substitution, augmentation, or effect metrics.
 
+An adapter may also expose `evaluate()` as the semantic review capability used by the application. That does not make the adapter responsible for review policy, repair orchestration, or accounting: the application selects the evaluator, validates its result, and applies the checkpoint policy. A host may instead inject a separate evaluator implementation.
+
 ## Provenance and traceability
 
 Provider adapters carry two kinds of provenance metadata:

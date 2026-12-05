@@ -381,6 +381,8 @@ OpenAI, Gemini, and DeepSeek adapters can implement both capabilities. Provider 
 
 The bundled integrations are OpenAI, Google Gemini, and DeepSeek. Other providers can be wired in after cloning through the public provider interfaces without changing the domain or accounting layers.
 
+In this architecture, a provider is the lower-level vendor/model adapter: it constructs requests, calls the SDK, and parses provider responses. An evaluator is a semantic review capability used by the application after proposal output is validated. The selected provider may supply that capability through `evaluate()`, or callers may inject a separate evaluator. The application coordinates both; neither provider nor evaluator owns deterministic accounting.
+
 Configure the relevant credential in the environment (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `DEEPSEEK_API_KEY`) or inject credentials through the provider-specific configuration object. The [supplier invoice example](examples/supplier_invoice_transformation.py) shows the end-to-end provider-assisted path and requires credentials when executed. No live or paid provider call is needed for ordinary tests.
 
 ## Architecture and Ownership Boundaries
